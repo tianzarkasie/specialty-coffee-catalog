@@ -1,3 +1,4 @@
+import re
 import time
 from typing import List, Dict, Any, Tuple
 
@@ -48,33 +49,38 @@ def _word_similarity(query: str, text: str) -> float:
     return round(best_score, 1)
 
 
+SEARCH_FIELDS = ("name", "roaster", "origin_1", "origin_2", "flavor_tags")
+
+
 def fuzzy_search(
     records: List[Dict[str, Any]],
     query: str,
-    threshold: float = 60.0
+    threshold: float = 65.0
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
-    Mencari kopi yang mendekati query pada kolom: name, roaster, origin_2, flavor_tags.
-    Mengembalikan: (list hasil dengan field 'match_score', metadata inspector).
+    Mencari kopi yang mendekati query pada kolom SEARCH_FIELDS.
+    Query boleh lebih dari satu kata: SETIAP kata harus lolos threshold
+    (boleh di kolom berbeda), skor akhir = rata-rata skor terbaik tiap kata.
     """
     start = time.perf_counter()
     results = []
+    words = re.findall(r"\w+", str(query or "").lower())
+    # kata 1 huruf diabaikan karena cocok dengan hampir semua data
+    words = [w for w in words if len(w) >= 2]
 
-    if query and query.strip():
+    if words:
         for item in records:
-            scores = [
-                _word_similarity(query, item.get("name", "")),
-                _word_similarity(query, item.get("roaster", "")),
-                _word_similarity(query, item.get("origin_2", "")),
-                _word_similarity(query, item.get("flavor_tags", "")),
-            ]
-            best = max(scores)
-            if best >= threshold:
+            best_per_word = []
+            for word in words:
+                best = max(_word_similarity(word, item.get(f, "")) for f in SEARCH_FIELDS)
+                if best < threshold:
+                    break
+                best_per_word.append(best)
+            if len(best_per_word) == len(words):
                 item_copy = dict(item)
-                item_copy["match_score"] = best
+                item_copy["match_score"] = round(sum(best_per_word) / len(words), 1)
                 results.append(item_copy)
 
-        # Urutkan hasil pencarian dari skor kemiripan tertinggi menggunakan Merge Sort manual
         results, _ = merge_sort(results, key="match_score", descending=True)
 
     elapsed_ms = (time.perf_counter() - start) * 1000
@@ -187,59 +193,75 @@ def _tag_set(item: Dict[str, Any]) -> set:
     return {t.strip().lower() for t in raw.split(",") if t.strip()}
 
 
+SENSORY_KEYS = ("aroma", "body", "flavor", "aftertaste")
+
+
+def _similarity_score(a: Dict[str, Any], b: Dict[str, Any]) -> float:
+    """Skor kemiripan: irisan flavor_tags dikurangi selisih rating dan skor sensorik."""
+    overlap = len(_tag_set(a) & _tag_set(b))
+    if overlap == 0:
+        return -1.0
+    sensory_diff = sum(abs(float(a[k]) - float(b[k])) for k in SENSORY_KEYS)
+    rating_diff = abs(float(a["rating"]) - float(b["rating"]))
+    return overlap * 10.0 - rating_diff * 0.5 - sensory_diff * 0.5 + 10.0
+
+
 def find_similar_flavor_chain(
     records: List[Dict[str, Any]],
     start_coffee_id: int,
-    max_depth: int = 3
+    max_depth: int = 3,
+    branch_limit: int = 3
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
-    Rekomendasi berantai menggunakan DFS Rekursif:
-    Level 0 (kopi awal) -> Level 1 (paling mirip) -> Level 2 -> Level 3.
+    Rekomendasi berantai dengan DFS rekursif + backtracking:
+    di tiap level dicoba kandidat paling mirip dulu; jika jalurnya buntu
+    sebelum mencapai max_depth, mundur lalu coba kandidat berikutnya.
     """
     start_time = time.perf_counter()
     by_id = {r["coffee_id"]: r for r in records}
-    if start_coffee_id not in by_id:
-        return [], {"algorithm": "Recursive DFS Flavor Chain", "depth": 0, "time_ms": 0.0}
+    best_chain: List[Dict[str, Any]] = []
+    nodes_visited = 0
 
-    visited = {start_coffee_id}
-    chain = []
+    if start_coffee_id in by_id:
+        path = [by_id[start_coffee_id]]
+        used_names = {path[0]["name"]}
 
-    def dfs(current_item: Dict[str, Any], depth: int):
-        chain.append({"level": depth, "coffee": current_item})
-        if depth >= max_depth:
-            return
+        def dfs(depth: int) -> bool:
+            nonlocal best_chain, nodes_visited
+            nodes_visited += 1
+            if len(path) > len(best_chain):
+                best_chain = list(path)
+            if depth >= max_depth:
+                return True
 
-        curr_tags = _tag_set(current_item)
-        best_next = None
-        best_score = -1.0
+            current = path[-1]
+            candidates = []
+            for cand in records:
+                if cand["name"] in used_names:
+                    continue
+                score = _similarity_score(current, cand)
+                if score >= 0:
+                    candidates.append({"score": score, "coffee": cand})
+            ranked, _ = merge_sort(candidates, key="score", descending=True)
 
-        for cand in records:
-            cid = cand["coffee_id"]
-            if cid in visited:
-                continue
-            cand_tags = _tag_set(cand)
-            overlap = len(curr_tags & cand_tags)
-            if overlap == 0:
-                continue
+            for entry in ranked[:branch_limit]:
+                nxt = entry["coffee"]
+                path.append(nxt)
+                used_names.add(nxt["name"])
+                if dfs(depth + 1):
+                    return True
+                path.pop()
+                used_names.discard(nxt["name"])
+            return False
 
-            # Skor gabungan: irisan flavor_tags + kedekatan rating
-            rating_diff = abs(float(current_item["rating"]) - float(cand["rating"]))
-            score = overlap * 10.0 - rating_diff
-            if score > best_score:
-                best_score = score
-                best_next = cand
+        dfs(0)
 
-        if best_next is not None:
-            visited.add(best_next["coffee_id"])
-            dfs(best_next, depth + 1)
-
-    dfs(by_id[start_coffee_id], 0)
-    elapsed_ms = (time.perf_counter() - start_time) * 1000
-
+    chain = [{"level": i, "coffee": c} for i, c in enumerate(best_chain)]
     meta = {
-        "algorithm": "Recursive DFS (Similar Flavor Chain)",
-        "depth_reached": len(chain) - 1,
-        "time_ms": round(elapsed_ms, 2),
+        "algorithm": "Recursive DFS + Backtracking (Similar Flavor Chain)",
+        "depth_reached": max(0, len(chain) - 1),
+        "nodes_visited": nodes_visited,
+        "time_ms": round((time.perf_counter() - start_time) * 1000, 2),
     }
     return chain, meta
 
@@ -292,6 +314,8 @@ class RatingBST:
     def range_query(self, min_rating: int, max_rating: int) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         """Mengambil semua kopi dengan min_rating <= rating <= max_rating secara efisien."""
         start = time.perf_counter()
+        if min_rating > max_rating:
+            min_rating, max_rating = max_rating, min_rating
         results: List[Dict[str, Any]] = []
         nodes_visited = 0
 
