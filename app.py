@@ -1,811 +1,517 @@
-import os
+"""Koffee Craft - base model (fokus fungsi, desain menyusul)."""
 import math
+import re
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
 from algorithms import (
-    fuzzy_search,
-    merge_sort,
     build_origin_tree,
+    build_rating_bst,
     count_tree_leaves_recursive,
     find_similar_flavor_chain,
-    build_rating_bst,
+    fuzzy_search,
+    merge_sort,
 )
 
-# ==============================================================================
-# KONFIGURASI HALAMAN & EDITORIAL COFFEE SHOP THEME
-# ==============================================================================
-st.set_page_config(
-    page_title="Koffee Craft — Specialty Coffee Catalog",
-    page_icon="☕",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
+st.set_page_config(page_title="Koffee Craft", page_icon="☕", layout="wide")
 
-st.markdown(
-    """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
-html, body, [class*="css"] {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    color: #2C2420;
+DATA_PATH = "data/processed/coffees_clean_full.csv"
+ROAST_ORDER = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"]
+SERVING = ["Semua", "Black / Filter", "With Milk / Espresso"]
+SORTS = {
+    "Rating tertinggi": ("rating", True),
+    "Rating terendah": ("rating", False),
+    "Harga termurah": ("100g_USD", False),
+    "Harga termahal": ("100g_USD", True),
+    "Nama A - Z": ("name", False),
+    "Review terbaru": ("review_year", True),
 }
-.stApp {
-    background-color: #FAF8F5;
-}
-h1, h2, h3, .hero-title, .section-heading {
-    font-family: 'Playfair Display', serif !important;
-    color: #1F1612;
-    letter-spacing: -0.3px;
-}
-
-/* Sidebar Styling */
-[data-testid="stSidebar"] {
-    background-color: #1C1410;
-    color: #F5EFE6;
-}
-[data-testid="stSidebar"] * {
-    color: #F5EFE6;
-}
-[data-testid="stSidebar"] .stButton > button {
-    background-color: #6F4E37;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 8px;
-}
-[data-testid="stSidebar"] .stButton > button:hover {
-    background-color: #8B6246;
-}
-
-/* Hero Banner (Inspired by Koffee & Khadyo) */
-.hero-banner {
-    background: linear-gradient(95deg, rgba(20, 14, 11, 0.92) 45%, rgba(20, 14, 11, 0.45) 100%),
-                url('https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&w=1400&q=80');
-    background-size: cover;
-    background-position: center;
-    border-radius: 16px;
-    padding: 46px 42px;
-    margin-bottom: 24px;
-    color: #FFFFFF;
-}
-.hero-kicker {
-    font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    color: #D4A373;
-    font-weight: 600;
-    margin-bottom: 8px;
-}
-.hero-title {
-    font-size: 2.5rem;
-    line-height: 1.15;
-    color: #FFFFFF !important;
-    margin: 0 0 12px 0;
-}
-.hero-sub {
-    font-size: 0.98rem;
-    color: #E6DDD3;
-    max-width: 620px;
-    line-height: 1.6;
-    margin: 0;
-}
-
-/* KPI Metric Cards */
-.kpi-box {
-    background: #FFFFFF;
-    border: 1px solid #EAE2D7;
-    border-radius: 12px;
-    padding: 18px 20px;
-    box-shadow: 0 2px 10px rgba(31, 22, 18, 0.03);
-}
-.kpi-label {
-    font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: #8C7A6B;
-    margin-bottom: 6px;
-}
-.kpi-value {
-    font-family: 'Playfair Display', serif;
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: #1F1612;
-}
-
-/* Product Coffee Card (Inspired by Kaffee Akademie) */
-.coffee-card {
-    background: #FFFFFF;
-    border: 1px solid #EAE2D7;
-    border-radius: 14px;
-    overflow: hidden;
-    margin-bottom: 10px;
-    box-shadow: 0 4px 14px rgba(31, 22, 18, 0.05);
-}
-.coffee-img-wrap {
-    position: relative;
-    height: 155px;
-    width: 100%;
-    overflow: hidden;
-}
-.coffee-img-wrap img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-.rating-chip {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(28, 20, 16, 0.88);
-    color: #F5EFE6;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 600;
-}
-.match-chip {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    background: #2E7D32;
-    color: #FFFFFF;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-.coffee-body {
-    padding: 14px 16px 16px 16px;
-}
-.coffee-roast {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #9C6644;
-    font-weight: 600;
-    margin-bottom: 4px;
-}
-.coffee-name {
-    font-family: 'Playfair Display', serif;
-    font-size: 1.08rem;
-    font-weight: 700;
-    color: #1F1612;
-    line-height: 1.3;
-    min-height: 44px;
-    margin-bottom: 4px;
-}
-.coffee-roaster {
-    font-size: 0.82rem;
-    color: #7F6D5F;
-    margin-bottom: 10px;
-}
-.coffee-meta-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 8px;
-    border-top: 1px solid #F0E9E0;
-    margin-bottom: 8px;
-}
-.coffee-price {
-    font-size: 1rem;
-    font-weight: 700;
-    color: #3E2723;
-}
-.coffee-serving {
-    font-size: 0.75rem;
-    color: #6F4E37;
-    background: #F5EFE6;
-    padding: 2px 8px;
-    border-radius: 6px;
-}
-.coffee-desc {
-    font-size: 0.81rem;
-    color: #5C524B;
-    line-height: 1.45;
-    min-height: 54px;
-    margin-bottom: 8px;
-}
-.coffee-tags {
-    font-size: 0.75rem;
-    color: #8C7A6B;
-}
-
-/* Algorithm Inspector Bar */
-.inspector-bar {
-    background: #F4EFEA;
-    border-left: 4px solid #6F4E37;
-    border-radius: 8px;
-    padding: 12px 16px;
-    margin: 10px 0 18px 0;
-    font-size: 0.86rem;
-    color: #3E2723;
-}
-
-/* Clean Main Buttons */
-.stButton > button {
-    border-radius: 8px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    border: 1px solid #DDD2C5;
-    background-color: #FFFFFF;
-    color: #3E2723;
-}
-.stButton > button:hover {
-    border-color: #6F4E37;
-    color: #6F4E37;
-}
-</style>
-""",
-    unsafe_allow_html=True,
-)
-
-# ==============================================================================
-# GAMBAR BIJI KOPI PER TINGKAT ROAST (UNSPLASH HIGH-RES)
-# ==============================================================================
-ROAST_IMAGES = {
-    "Light": [
-        "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=700&q=80",
-        "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=700&q=80",
-    ],
-    "Medium-Light": [
-        "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=700&q=80",
-        "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=700&q=80",
-        "https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=700&q=80",
-    ],
-    "Medium": [
-        "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=700&q=80",
-        "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=700&q=80",
-    ],
-    "Medium-Dark": [
-        "https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?auto=format&fit=crop&w=700&q=80",
-        "https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=700&q=80",
-    ],
-    "Dark": [
-        "https://images.unsplash.com/photo-1521302080334-4bebac2763a6?auto=format&fit=crop&w=700&q=80",
-    ],
-}
+PAGES = ["Dashboard", "Cari Kopi", "Katalog", "Jelajah", "Rak Saya", "Bandingkan"]
+PER_PAGE = 12
 
 
-def get_coffee_image(roast: str, coffee_id: int) -> str:
-    imgs = ROAST_IMAGES.get(roast, ROAST_IMAGES["Medium-Light"])
-    return imgs[int(coffee_id) % len(imgs)]
-
-
-# ==============================================================================
-# LOAD DATA & BUILD BST (CACHED)
-# ==============================================================================
-LOCAL_CSV_PATH = "data/processed/coffees_clean_full.csv"
-GITHUB_RAW_URL = (
-    "https://raw.githubusercontent.com/tianzarkasie/"
-    "specialty-coffee-catalog/main/data/processed/coffees_clean_full.csv"
-)
-
-
+# ============================ DATA ============================
 @st.cache_data
 def load_data():
-    if os.path.exists(LOCAL_CSV_PATH):
-        df = pd.read_csv(LOCAL_CSV_PATH)
-    else:
-        df = pd.read_csv(GITHUB_RAW_URL)
-    records = df.to_dict(orient="records")
-    by_id = {int(r["coffee_id"]): r for r in records}
-    return df, records, by_id
+    df = pd.read_csv(DATA_PATH)
+    return df, df.to_dict(orient="records")
 
 
 @st.cache_resource
-def get_rating_bst(records):
-    return build_rating_bst(records)
+def get_bst(_records):
+    return build_rating_bst(_records)
 
 
-df, records, coffee_by_id = load_data()
-rating_bst = get_rating_bst(records)
+df, records = load_data()
+BY_ID = {int(r["coffee_id"]): r for r in records}
+BST = get_bst(records)
 
-# ==============================================================================
-# SESSION STATE
-# ==============================================================================
-if "wishlist" not in st.session_state:
-    st.session_state.wishlist = []
-if "compare_ids" not in st.session_state:
-    st.session_state.compare_ids = []
-if "explore_page" not in st.session_state:
-    st.session_state.explore_page = 1
+# Semua batas input diambil dari data, tidak ditulis manual
+R_MIN, R_MAX = int(df["rating"].min()), int(df["rating"].max())
+P_MIN, P_MAX = float(df["100g_USD"].min()), float(df["100g_USD"].max())
+Y_MIN, Y_MAX = int(df["review_year"].min()), int(df["review_year"].max())
 
 
-def toggle_wishlist(cid: int):
-    if cid in st.session_state.wishlist:
-        st.session_state.wishlist.remove(cid)
+def split_tags(value):
+    return [t.strip() for t in str(value).split(",") if t.strip()]
+
+
+ALL_TAGS = sorted({t for v in df["flavor_tags"] for t in split_tags(v)})
+BREWS = sorted(df["brew_method"].unique())
+COUNTRIES = sorted(df["loc_country"].unique())
+
+
+# ============================ STATE ============================
+FILTER_DEFAULTS = {
+    "f_roast": [],
+    "f_serving": "Semua",
+    "f_brew": [],
+    "f_country": [],
+    "f_tags": [],
+    "f_origin": "",
+    "f_rating": (R_MIN, R_MAX),
+    "f_year": (Y_MIN, Y_MAX),
+    "f_pmin": P_MIN,
+    "f_pmax": P_MAX,
+    "f_sort": "Rating tertinggi",
+}
+DEFAULTS = {
+    **FILTER_DEFAULTS,
+    "page": "Dashboard",
+    "wishlist": [],
+    "compare_ids": [],
+    "q": "",
+    "q_threshold": 70,
+    "q_limit": 12,
+    "target_rating": 95,
+    "chain_id": int(records[0]["coffee_id"]),
+    "chain_depth": 3,
+}
+for key, value in DEFAULTS.items():
+    # disimpan ulang agar nilai widget tidak hilang saat pindah halaman
+    st.session_state[key] = st.session_state.get(key, value)
+
+
+# ============================ HELPER ============================
+def esc(text):
+    """Cegah '$' dan simbol markdown pada data merusak tampilan."""
+    return re.sub(r"([\\`*_\[\]$#<>~|])", r"\\\1", str(text))
+
+
+def money(value):
+    return f"\\${float(value):,.2f}"
+
+
+def agtron(value):
+    value = float(value)
+    return str(int(value)) if 0 < value <= 150 else "tidak valid"
+
+
+def label_of(cid):
+    c = BY_ID[cid]
+    return f"{c['name']} ({c['roaster']}) #{cid}"
+
+
+def toggle_wishlist(cid):
+    items = list(st.session_state.wishlist)
+    if cid in items:
+        items.remove(cid)
     else:
-        st.session_state.wishlist.append(cid)
+        items.append(cid)
+    st.session_state.wishlist = items
 
 
-def toggle_compare(cid: int):
-    if cid in st.session_state.compare_ids:
-        st.session_state.compare_ids.remove(cid)
+def toggle_compare(cid):
+    items = list(st.session_state.compare_ids)
+    if cid in items:
+        items.remove(cid)
     else:
-        if len(st.session_state.compare_ids) >= 2:
-            st.session_state.compare_ids.pop(0)
-        st.session_state.compare_ids.append(cid)
+        if len(items) >= 2:
+            removed = items.pop(0)
+            st.toast(f"Slot penuh. '{BY_ID[removed]['name']}' diganti.")
+        items.append(cid)
+    st.session_state.compare_ids = items
 
 
-# ==============================================================================
-# KOMPONEN VISUAL: RADAR CHART, DIALOG, & KARTU PRODUK
-# ==============================================================================
-def make_adaptive_radar(coffee: dict):
-    is_milk = bool(coffee.get("is_milk_friendly", False))
-    fifth_label = "With Milk" if is_milk else "Acidity"
-    fifth_val = float(coffee["with_milk"]) if is_milk else float(coffee["acid"])
+def inspector(text):
+    if st.session_state.get("inspector", True):
+        st.info(f"Algorithm Inspector: {text}")
 
-    cats = ["Aroma", "Body", "Flavor", "Aftertaste", fifth_label]
-    vals = [float(coffee["aroma"]), float(coffee["body"]), float(coffee["flavor"]), float(coffee["aftertaste"]), fifth_val]
 
+def reset_filters():
+    for key, value in FILTER_DEFAULTS.items():
+        st.session_state[key] = value
+    st.session_state.pop("price_note", None)
+
+
+def fix_price():
+    """Koreksi input harga di luar batas atau terbalik, lalu beri tahu pengguna."""
+    low, high = float(st.session_state.f_pmin), float(st.session_state.f_pmax)
+    new_low = min(max(low, P_MIN), P_MAX)
+    new_high = min(max(high, P_MIN), P_MAX)
+    notes = []
+    if (new_low, new_high) != (low, high):
+        notes.append(f"Harga di luar data, disesuaikan ke rentang {money(P_MIN)} sampai {money(P_MAX)}.")
+    if new_low > new_high:
+        new_low, new_high = new_high, new_low
+        notes.append("Harga minimum lebih besar dari maksimum, jadi keduanya ditukar.")
+    st.session_state.f_pmin, st.session_state.f_pmax = new_low, new_high
+    st.session_state.price_note = " ".join(notes)
+
+
+def fix_target():
+    value = st.session_state.target_rating
+    fixed = min(max(int(value), R_MIN), R_MAX)
+    st.session_state.target_note = (
+        f"Rating {value} tidak ada di data, dipakai {fixed}." if fixed != value else ""
+    )
+    st.session_state.target_rating = fixed
+
+
+def paginate(items, key, signature, per_page=PER_PAGE):
+    """Pagination dengan tombol, sehingga nomor halaman tidak bisa salah diisi."""
+    total_pages = max(1, math.ceil(len(items) / per_page))
+    if st.session_state.get(f"{key}_sig") != signature:
+        st.session_state[f"{key}_sig"] = signature
+        st.session_state[f"{key}_page"] = 1
+    page = min(st.session_state.get(f"{key}_page", 1), total_pages)
+
+    def go_to(n):
+        st.session_state[f"{key}_page"] = n
+
+    left, mid, right = st.columns([1, 3, 1])
+    left.button("Sebelumnya", key=f"{key}_prev", disabled=page <= 1, on_click=go_to, args=(page - 1,))
+    mid.write(f"{len(items):,} data, halaman {page} dari {total_pages}")
+    right.button("Berikutnya", key=f"{key}_next", disabled=page >= total_pages, on_click=go_to, args=(page + 1,))
+    return items[(page - 1) * per_page: page * per_page]
+
+
+# ============================ KOMPONEN ============================
+def radar(coffees, axes):
+    labels = [a[0] for a in axes]
     fig = go.Figure()
-    fig.add_trace(
-        go.Scatterpolar(
-            r=vals + [vals[0]],
-            theta=cats + [cats[0]],
-            fill="toself",
-            line_color="#6F4E37",
-            fillcolor="rgba(111, 78, 55, 0.25)",
-        )
-    )
-    fig.update_layout(
-        polar=dict(radialaxis=dict(visible=True, range=[5, 10])),
-        showlegend=False,
-        height=300,
-        margin=dict(l=35, r=35, t=20, b=20),
-        paper_bgcolor="rgba(0,0,0,0)",
-    )
+    for c in coffees:
+        values = [float(c[a[1]]) for a in axes]
+        fig.add_trace(go.Scatterpolar(r=values + values[:1], theta=labels + labels[:1],
+                                      fill="toself", name=c["name"]))
+    fig.update_layout(polar=dict(radialaxis=dict(range=[0, 10])), height=360,
+                      showlegend=len(coffees) > 1, legend=dict(orientation="h"))
     return fig
 
 
-def make_compare_radar(c1: dict, c2: dict):
-    cats = ["Aroma", "Acidity", "Body", "Flavor", "Aftertaste", "With Milk"]
-    v1 = [float(c1["aroma"]), float(c1["acid"]), float(c1["body"]), float(c1["flavor"]), float(c1["aftertaste"]), float(c1["with_milk"])]
-    v2 = [float(c2["aroma"]), float(c2["acid"]), float(c2["body"]), float(c2["flavor"]), float(c2["aftertaste"]), float(c2["with_milk"])]
-
-    fig = go.Figure()
-    fig.add_trace(go.Scatterpolar(r=v1 + [v1[0]], theta=cats + [cats[0]], fill="toself", name=c1["name"], line_color="#3E2723", fillcolor="rgba(62,39,35,0.22)"))
-    fig.add_trace(go.Scatterpolar(r=v2 + [v2[0]], theta=cats + [cats[0]], fill="toself", name=c2["name"], line_color="#C87941", fillcolor="rgba(200,121,65,0.22)"))
-    fig.update_layout(
-        polar=dict(radialaxis=dict(visible=True, range=[0, 10])),
-        height=350,
-        margin=dict(l=40, r=40, t=25, b=35),
-        legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center"),
-    )
-    return fig
+def radar_axes(coffees):
+    """4 sumbu umum, sumbu ke-5 hanya jika semua kopi satu jenis sajian."""
+    axes = [("Aroma", "aroma"), ("Body", "body"), ("Flavor", "flavor"), ("Aftertaste", "aftertaste")]
+    kinds = {c["serving_type"] for c in coffees}
+    if kinds == {"Black / Filter"}:
+        axes.append(("Acidity", "acid"))
+    elif kinds == {"With Milk / Espresso"}:
+        axes.append(("With Milk", "with_milk"))
+    return axes
 
 
-@st.dialog("Coffee Profile", width="large")
-def show_coffee_detail(cid: int):
-    c = coffee_by_id[cid]
-    img_url = get_coffee_image(c["roast"], cid)
+@st.dialog("Detail Kopi", width="large")
+def show_detail(cid):
+    c = BY_ID[cid]
+    st.subheader(esc(c["name"]))
+    st.caption(esc(f"{c['roaster']} | {c['location']}, {c['loc_country']} | {c['review_date']}"))
+    a, b, d = st.columns(3)
+    a.metric("Rating", f"{c['rating']}/100")
+    b.metric("Harga / 100g", f"${c['100g_USD']:.2f}")
+    d.metric("Roast", c["roast"])
 
-    col_img, col_info = st.columns([1, 1.35])
-    with col_img:
-        st.image(img_url, use_container_width=True)
-        st.plotly_chart(make_adaptive_radar(c), use_container_width=True)
+    left, right = st.columns(2)
+    with left:
+        st.plotly_chart(radar([c], radar_axes([c])))
+    with right:
+        st.write(f"**Asal biji:** {esc(c['origin_1'])}, {esc(c['origin_2'])}")
+        st.write(f"**Sajian:** {c['serving_type']}")
+        st.write(f"**Cocok dengan susu:** {'Ya' if c['is_milk_friendly'] else 'Tidak'}")
+        st.write(f"**Rekomendasi seduh:** {c['brew_method']}")
+        st.write(f"**Rasa:** {esc(c['flavor_tags'])}")
+        st.write(f"**Agtron (biji / bubuk):** {agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}")
 
-    with col_info:
-        st.markdown(f"### {c['name']}")
-        st.caption(f"{c['roaster']}  •  {c['location']}, {c['loc_country']}  •  {c['review_date']}")
+    st.write(f"**Ringkasan:** {esc(c['desc_3'])}")
+    with st.expander("Catatan rasa", expanded=True):
+        st.write(esc(c["desc_1"]))
+    with st.expander("Cerita kebun dan roaster"):
+        st.write(esc(c["desc_2"]))
 
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Rating", f"{c['rating']}/100")
-        m2.metric("Price / 100g", f"${c['100g_USD']:.2f}")
-        m3.metric("Roast", c["roast"])
-
-        st.write(f"Serving Type: {c['serving_type']}")
-        st.write(f"Recommended Brew: {c['brew_method']}")
-        st.write(f"Origin: {c['origin_1']}, {c['origin_2']}")
-        st.write(f"Agtron (Whole / Ground): {int(c['agtron_whole'])} / {int(c['agtron_ground'])}")
-        st.write(f"Flavor Notes: {c['flavor_tags']}")
-
-    st.divider()
-    st.write("Summary:", c["desc_3"])
-    with st.expander("Tasting Notes (Blind Assessment)", expanded=True):
-        st.write(c["desc_1"])
-    with st.expander("Origin & Roaster Story"):
-        st.write(c["desc_2"])
-
-    b1, b2 = st.columns(2)
-    in_wish = cid in st.session_state.wishlist
-    in_comp = cid in st.session_state.compare_ids
-    if b1.button("Remove from Shelf" if in_wish else "Save to Shelf", key=f"dlg_w_{cid}", use_container_width=True):
-        toggle_wishlist(cid)
+    x, y = st.columns(2)
+    saved = cid in st.session_state.wishlist
+    compared = cid in st.session_state.compare_ids
+    # st.rerun menutup dialog, jadi ditandai agar dibuka kembali
+    if x.button("Hapus dari Rak" if saved else "Simpan ke Rak", key="dlg_save",
+                on_click=toggle_wishlist, args=(cid,)):
+        st.session_state.reopen = cid
         st.rerun()
-    if b2.button("Remove Compare" if in_comp else "Add to Compare", key=f"dlg_c_{cid}", use_container_width=True):
-        toggle_compare(cid)
+    if y.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
+                on_click=toggle_compare, args=(cid,)):
+        st.session_state.reopen = cid
         st.rerun()
 
 
-@st.dialog("Compare 2 Coffees", width="large")
-def show_compare_dialog():
-    ids = st.session_state.compare_ids
-    if len(ids) < 2:
-        st.warning("Pilih 2 kopi terlebih dahulu untuk dibandingkan.")
-        return
-    c1, c2 = coffee_by_id[ids[0]], coffee_by_id[ids[1]]
-    st.plotly_chart(make_compare_radar(c1, c2), use_container_width=True)
-
-    comp_df = pd.DataFrame({
-        "Attribute": ["Name", "Roaster", "Roast", "Serving Type", "Brew Method", "Origin", "Rating", "Price (100g)", "Agtron", "Flavor Tags"],
-        "Coffee 1": [c1["name"], c1["roaster"], c1["roast"], c1["serving_type"], c1["brew_method"], f"{c1['origin_1']}, {c1['origin_2']}", c1["rating"], f"${c1['100g_USD']:.2f}", f"{int(c1['agtron_whole'])}/{int(c1['agtron_ground'])}", c1["flavor_tags"]],
-        "Coffee 2": [c2["name"], c2["roaster"], c2["roast"], c2["serving_type"], c2["brew_method"], f"{c2['origin_1']}, {c2['origin_2']}", c2["rating"], f"${c2['100g_USD']:.2f}", f"{int(c2['agtron_whole'])}/{int(c2['agtron_ground'])}", c2["flavor_tags"]],
-    })
-    st.dataframe(comp_df, use_container_width=True, hide_index=True)
-    if st.button("Clear Compare", use_container_width=True):
-        st.session_state.compare_ids = []
-        st.rerun()
-
-
-@st.dialog("My Coffee Shelf", width="large")
-def show_wishlist_dialog():
-    if not st.session_state.wishlist:
-        st.info("Shelf masih kosong. Klik tombol Save pada kartu kopi untuk menyimpan.")
-        return
-    for cid in list(st.session_state.wishlist):
-        c = coffee_by_id[cid]
-        col1, col2, col3 = st.columns([3.2, 1, 1])
-        col1.write(f"{c['name']} — {c['roaster']} (Rating {c['rating']} | ${c['100g_USD']:.2f})")
-        if col2.button("Detail", key=f"wl_d_{cid}", use_container_width=True):
-            show_coffee_detail(cid)
-        if col3.button("Remove", key=f"wl_r_{cid}", use_container_width=True):
-            toggle_wishlist(cid)
-            st.rerun()
-
-
-def render_coffee_card(c: dict, key_prefix: str, show_match: bool = False):
+def card(c, prefix):
     cid = int(c["coffee_id"])
-    img_url = get_coffee_image(c["roast"], cid)
-    match_badge = f"<span class='match-chip'>{c['match_score']}% Match</span>" if show_match and "match_score" in c else ""
-    snippet = str(c.get("desc_3", ""))
-    if len(snippet) > 105:
-        snippet = snippet[:102] + "..."
-
-    # Zero-indent HTML string agar TIDAK pernah dirender sebagai code block oleh Streamlit
-    card_html = (
-        f"<div class='coffee-card'>"
-        f"<div class='coffee-img-wrap'>"
-        f"<img src='{img_url}' alt='Coffee Beans'>"
-        f"{match_badge}"
-        f"<span class='rating-chip'>★ {c['rating']}</span>"
-        f"</div>"
-        f"<div class='coffee-body'>"
-        f"<div class='coffee-roast'>{c['roast']} Roast</div>"
-        f"<div class='coffee-name'>{c['name']}</div>"
-        f"<div class='coffee-roaster'>{c['roaster']} • {c['origin_2']}</div>"
-        f"<div class='coffee-meta-row'>"
-        f"<span class='coffee-price'>${c['100g_USD']:.2f} / 100g</span>"
-        f"<span class='coffee-serving'>{c['serving_type']}</span>"
-        f"</div>"
-        f"<div class='coffee-desc'>{snippet}</div>"
-        f"<div class='coffee-tags'>Notes: {c['flavor_tags']}</div>"
-        f"</div>"
-        f"</div>"
-    )
-    st.markdown(card_html, unsafe_allow_html=True)
-
-    b1, b2, b3 = st.columns(3)
-    if b1.button("Detail", key=f"{key_prefix}_d_{cid}", use_container_width=True):
-        show_coffee_detail(cid)
-    in_wish = cid in st.session_state.wishlist
-    if b2.button("Saved" if in_wish else "Save", key=f"{key_prefix}_w_{cid}", use_container_width=True):
-        toggle_wishlist(cid)
-        st.rerun()
-    in_comp = cid in st.session_state.compare_ids
-    if b3.button("Added" if in_comp else "Compare", key=f"{key_prefix}_c_{cid}", use_container_width=True):
-        toggle_compare(cid)
-        st.rerun()
-
-
-# ==============================================================================
-# SIDEBAR NAVIGATION
-# ==============================================================================
-with st.sidebar:
-    st.markdown("<h2 style='color:#FFFFFF; margin-bottom:0;'>Koffee Craft</h2>", unsafe_allow_html=True)
-    st.caption("Specialty Coffee Catalog & Analytics")
-    st.divider()
-
-    page = st.radio(
-        "Menu",
-        [
-            "Home & Dashboard",
-            "Smart Search",
-            "Explore & Filter",
-            "Origin Tree & Flavor Chain",
-        ],
-    )
-
-    st.divider()
-    inspector_on = st.toggle("Algorithm Inspector", value=True)
-
-    st.write(f"My Coffee Shelf: {len(st.session_state.wishlist)} items")
-    if st.button("Open Shelf", use_container_width=True):
-        show_wishlist_dialog()
-
-    st.write(f"Compare Slot: {len(st.session_state.compare_ids)} / 2")
-    if st.button("Compare Coffees", use_container_width=True, disabled=len(st.session_state.compare_ids) < 2):
-        show_compare_dialog()
-
-    st.divider()
-    st.caption(f"Dataset: {len(df):,} verified reviews")
-
-
-# ==============================================================================
-# PAGE 1: HOME & DASHBOARD
-# ==============================================================================
-if page == "Home & Dashboard":
-    st.markdown(
-        "<div class='hero-banner'>"
-        "<div class='hero-kicker'>Specialty Coffee Review Archive • 2017–2022</div>"
-        "<h1 class='hero-title'>Enjoy Your Specialty Coffee Discovery</h1>"
-        "<p class='hero-sub'>Jelajahi 2.032 ulasan kopi spesialti dunia lengkap dengan profil sensorik juri, "
-        "analisis harga vs kualitas, pencarian cerdas toleran typo, serta rekomendasi rasa berantai.</p>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-
-    # 4 Clean KPI Cards
-    k1, k2, k3, k4 = st.columns(4)
-    kpis = [
-        ("Total Coffees", f"{len(df):,}"),
-        ("Roasters & Countries", f"{df['roaster'].nunique()} / {df['loc_country'].nunique()}"),
-        ("Average Rating", f"{df['rating'].mean():.2f}"),
-        ("Avg Price / 100g", f"${df['100g_USD'].mean():.2f}"),
-    ]
-    for col, (lbl, val) in zip([k1, k2, k3, k4], kpis):
-        col.markdown(
-            f"<div class='kpi-box'><div class='kpi-label'>{lbl}</div><div class='kpi-value'>{val}</div></div>",
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Row 1 Charts
-    g1, g2 = st.columns([1.25, 1])
-    with g1:
-        roast_order = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"]
-        roast_df = df["roast"].value_counts().reindex(roast_order).fillna(0).reset_index()
-        roast_df.columns = ["Roast", "Count"]
-        fig_roast = px.bar(
-            roast_df, x="Roast", y="Count", text="Count", color="Roast",
-            color_discrete_sequence=["#D4A373", "#B08968", "#7F5539", "#583101", "#2C1810"],
-            title="Coffee Distribution by Roast Level",
-        )
-        fig_roast.update_layout(showlegend=False, height=340, paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF")
-        st.plotly_chart(fig_roast, use_container_width=True)
-
-    with g2:
-        serv_df = df["serving_type"].value_counts().reset_index()
-        serv_df.columns = ["Serving Type", "Count"]
-        fig_serv = px.pie(
-            serv_df, names="Serving Type", values="Count", hole=0.55,
-            color_discrete_sequence=["#3E2723", "#C87941"],
-            title="Black / Filter vs With Milk / Espresso",
-        )
-        fig_serv.update_layout(height=340, paper_bgcolor="#FFFFFF")
-        st.plotly_chart(fig_serv, use_container_width=True)
-
-    # Row 2 Charts
-    g3, g4 = st.columns([1.25, 1])
-    with g3:
-        fig_scatter = px.scatter(
-            df, x="100g_USD", y="rating", color="roast", log_x=True,
-            hover_data=["name", "roaster", "origin_2"],
-            color_discrete_sequence=["#C87941", "#6F4E37", "#3E2723", "#A68A64", "#1F1612"],
-            title="Price per 100g (USD) vs Quality Rating",
-            labels={"100g_USD": "Price / 100g (USD)", "rating": "Rating"},
-        )
-        fig_scatter.update_layout(height=350, paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF")
-        st.plotly_chart(fig_scatter, use_container_width=True)
-
-    with g4:
-        trend_df = df.groupby("review_year").agg(Avg_Rating=("rating", "mean")).reset_index()
-        fig_trend = px.line(
-            trend_df, x="review_year", y="Avg_Rating", markers=True,
-            title="Average Rating Trend (2017–2022)",
-            labels={"review_year": "Year", "Avg_Rating": "Average Rating"},
-        )
-        fig_trend.update_traces(line_color="#6F4E37", marker_size=8)
-        fig_trend.update_layout(height=350, paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF")
-        st.plotly_chart(fig_trend, use_container_width=True)
-
-    st.markdown("<h3 class='section-heading'>Barista's Top Picks</h3>", unsafe_allow_html=True)
-    top_coffees, _ = merge_sort(records, key="rating", descending=True)
-    cols_top = st.columns(3)
-    for idx, c in enumerate(top_coffees[:3]):
-        with cols_top[idx]:
-            render_coffee_card(c, key_prefix="dash_top")
-
-
-# ==============================================================================
-# PAGE 2: SMART SEARCH (FUZZY SEARCH)
-# ==============================================================================
-elif page == "Smart Search":
-    st.markdown("<h2>Smart Coffee Search</h2>", unsafe_allow_html=True)
-    st.write("Cari berdasarkan nama kopi, roaster, negara asal, atau rasa. Mendukung pencarian mendekati dan typo (misal: ethiop, choco, geisa).")
-
-    sc1, sc2 = st.columns([3, 1])
-    query = sc1.text_input("Search coffee", placeholder="Ketik nama kopi, roaster, negara, atau rasa...", label_visibility="collapsed")
-    threshold = sc2.slider("Min Match (%)", 50, 95, 65, 5)
-
-    if query.strip():
-        results, meta = fuzzy_search(records, query, threshold=float(threshold))
-
-        if inspector_on:
-            st.markdown(
-                f"<div class='inspector-bar'>Algorithm Inspector — {meta['algorithm']}: "
-                f"Scanned {meta['total_scanned']:,} coffees, matched {meta['total_matched']:,} items in {meta['time_ms']} ms.</div>",
-                unsafe_allow_html=True,
-            )
-
-        if not results:
-            st.warning("Tidak ada kopi yang cocok. Coba turunkan batas kemiripan atau gunakan kata kunci lain.")
-        else:
-            max_show = st.selectbox("Show results", [12, 24, 48], index=0)
-            shown = results[:max_show]
-            for i in range(0, len(shown), 3):
-                row_cols = st.columns(3)
-                for j, item in enumerate(shown[i : i + 3]):
-                    with row_cols[j]:
-                        render_coffee_card(item, key_prefix="search", show_match=True)
-
-
-# ==============================================================================
-# PAGE 3: EXPLORE & MULTI-FILTER (BST + MERGE SORT)
-# ==============================================================================
-elif page == "Explore & Filter":
-    st.markdown("<h2>Explore & Multi-Filter Catalog</h2>", unsafe_allow_html=True)
-    st.write("Filter berdasarkan tingkat sangrai, jenis sajian, metode seduh, rentang rating (BST), dan harga, lalu urutkan dengan Recursive Merge Sort.")
-
     with st.container(border=True):
-        f1, f2, f3 = st.columns(3)
-        roast_options = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"]
-        selected_roasts = f1.multiselect("Roast Level", roast_options, default=roast_options)
-        selected_serving = f2.radio("Serving Type", ["All", "Black / Filter", "With Milk / Espresso"], horizontal=True)
-        brew_options = sorted(df["brew_method"].unique().tolist())
-        selected_brews = f3.multiselect("Brew Method", brew_options, default=brew_options)
+        if "match_score" in c:
+            st.caption(f"{c['match_score']}% cocok")
+        st.markdown(f"**{esc(c['name'])}**")
+        st.caption(esc(f"{c['roaster']} | {c['origin_2']}"))
+        st.write(f"Rating {c['rating']} | {money(c['100g_USD'])} / 100g")
+        st.caption(esc(f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"))
+        st.write(esc(c["desc_3"]))
+        a, b, d = st.columns(3)
+        if a.button("Detail", key=f"{prefix}_d_{cid}"):
+            show_detail(cid)
+        b.button("Tersimpan" if cid in st.session_state.wishlist else "Simpan",
+                 key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,))
+        d.button("Dipilih" if cid in st.session_state.compare_ids else "Banding",
+                 key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,))
 
-        f4, f5, f6 = st.columns(3)
-        min_r, max_r = f4.slider("Rating Range (BST Query)", 84, 98, (92, 98))
-        min_p, max_p = f5.slider("Price Range (USD / 100g)", 0.0, 135.0, (0.0, 50.0), step=1.0)
-        sort_choice = f6.selectbox(
-            "Sort By (Merge Sort)",
-            ["Highest Rating", "Lowest Rating", "Lowest Price", "Highest Price", "Name A - Z"],
-        )
 
-    bst_candidates, meta_bst = rating_bst.range_query(min_r, max_r)
-    filtered = [
-        c for c in bst_candidates
-        if c["roast"] in selected_roasts
-        and (selected_serving == "All" or c["serving_type"] == selected_serving)
-        and c["brew_method"] in selected_brews
-        and (min_p <= float(c["100g_USD"]) <= max_p)
+def grid(items, prefix):
+    for i in range(0, len(items), 3):
+        for col, item in zip(st.columns(3), items[i:i + 3]):
+            with col:
+                card(item, prefix)
+
+
+# ============================ HALAMAN ============================
+def page_dashboard():
+    st.header("Dashboard")
+    a, b, c, d = st.columns(4)
+    a.metric("Total kopi", f"{len(df):,}")
+    b.metric("Roaster / Negara", f"{df['roaster'].nunique()} / {df['loc_country'].nunique()}")
+    c.metric("Rata-rata rating", f"{df['rating'].mean():.2f}")
+    d.metric("Rata-rata harga / 100g", f"${df['100g_USD'].mean():.2f}")
+    st.caption(f"Rentang data: rating {R_MIN} sampai {R_MAX}, harga {money(P_MIN)} sampai "
+               f"{money(P_MAX)} per 100g, tahun {Y_MIN} sampai {Y_MAX}.")
+
+    t1, t2, t3 = st.tabs(["Ringkasan", "Harga vs Kualitas", "Profil Rasa"])
+    with t1:
+        left, right = st.columns(2)
+        roast = df["roast"].value_counts().reindex(ROAST_ORDER).fillna(0).reset_index()
+        roast.columns = ["Roast", "Jumlah"]
+        left.plotly_chart(px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast"))
+        right.plotly_chart(px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian"))
+        trend = df.groupby("review_year").agg(rating=("rating", "mean"), jumlah=("coffee_id", "count")).reset_index()
+        left, right = st.columns(2)
+        left.plotly_chart(px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun"))
+        right.plotly_chart(px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun"))
+    with t2:
+        st.plotly_chart(px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
+                                   hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating"))
+        corr = df[["100g_USD", "rating", "aroma", "body", "flavor", "aftertaste"]].corr()["100g_USD"].drop("100g_USD")
+        st.write("Korelasi harga dengan skor (0 = tidak berhubungan, 1 = sangat searah):")
+        st.dataframe(corr.round(2).rename("korelasi").reset_index().rename(columns={"index": "skor"}), hide_index=True)
+    with t3:
+        scores = df[["roast", "serving_type", "aroma", "acid", "body", "flavor", "aftertaste", "with_milk"]].copy()
+        # nilai 0 berarti tidak dinilai, bukan skor nol
+        scores[["acid", "with_milk"]] = scores[["acid", "with_milk"]].mask(scores[["acid", "with_milk"]] == 0)
+        for group, title in [("roast", "Per tingkat sangrai"), ("serving_type", "Per jenis sajian")]:
+            table = scores.groupby(group)[["aroma", "acid", "body", "flavor", "aftertaste", "with_milk"]].mean().round(2)
+            st.write(f"**{title}**")
+            st.dataframe(table)
+        st.caption("Sel kosong berarti atribut tersebut tidak dinilai.")
+
+    st.subheader("Pilihan teratas")
+    top, meta = merge_sort(records, key="rating", descending=True)
+    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
+    grid(top[:3], "top")
+
+
+def page_search():
+    st.header("Cari Kopi")
+    query = st.text_input("Nama, roaster, asal, atau rasa", key="q", max_chars=60,
+                          placeholder="contoh: ethiop, geisa, chocolat berry")
+    a, b = st.columns([3, 1])
+    threshold = a.slider("Minimal kecocokan (%)", 50, 95, key="q_threshold", step=5,
+                         help="Makin rendah, makin toleran terhadap salah ketik.")
+    limit = b.selectbox("Hasil per halaman", [12, 24, 48], key="q_limit")
+
+    words = [w for w in re.findall(r"\w+", query.lower()) if len(w) >= 2]
+    if not query.strip():
+        st.info("Ketik minimal 2 huruf lalu tekan Enter. Rasa yang tersedia: " + ", ".join(ALL_TAGS))
+        return
+    if not words:
+        st.warning("Kata kunci terlalu pendek atau hanya simbol. Ketik minimal 2 huruf.")
+        return
+
+    results, meta = fuzzy_search(records, query, threshold)
+    inspector(f"{meta['algorithm']}: memeriksa {meta['total_scanned']:,}, cocok "
+              f"{meta['total_matched']:,}, {meta['time_ms']} ms")
+    if not results:
+        st.warning("Tidak ditemukan. Turunkan minimal kecocokan atau kurangi jumlah kata.")
+        return
+    grid(paginate(results, "search", (query, threshold, limit), limit), "search")
+
+
+def page_catalog():
+    st.header("Katalog")
+    s = st.session_state
+    with st.expander("Filter", expanded=True):
+        st.caption("Pilihan yang dikosongkan berarti semua.")
+        a, b, c = st.columns(3)
+        a.multiselect("Roast", ROAST_ORDER, key="f_roast")
+        b.multiselect("Metode seduh", BREWS, key="f_brew")
+        c.multiselect("Negara roaster", COUNTRIES, key="f_country")
+        a, b, c = st.columns(3)
+        a.multiselect("Rasa (harus punya semua)", ALL_TAGS, key="f_tags")
+        b.text_input("Asal biji mengandung", key="f_origin", max_chars=40, placeholder="contoh: Kenya")
+        c.radio("Jenis sajian", SERVING, key="f_serving")
+        a, b = st.columns(2)
+        a.slider(f"Rating ({R_MIN} sampai {R_MAX})", R_MIN, R_MAX, key="f_rating")
+        b.slider(f"Tahun review ({Y_MIN} sampai {Y_MAX})", Y_MIN, Y_MAX, key="f_year")
+        a, b, c = st.columns(3)
+        a.number_input("Harga minimum (USD / 100g)", step=1.0, format="%.2f", key="f_pmin", on_change=fix_price)
+        b.number_input("Harga maksimum (USD / 100g)", step=1.0, format="%.2f", key="f_pmax", on_change=fix_price)
+        c.selectbox("Urutkan", list(SORTS), key="f_sort")
+        st.caption(f"Harga yang tersedia: {money(P_MIN)} sampai {money(P_MAX)}. "
+                   f"Sebagian besar kopi di bawah {money(df['100g_USD'].quantile(0.9))}.")
+        if s.get("price_note"):
+            st.warning(s.price_note)
+        st.button("Reset filter", on_click=reset_filters)
+
+    candidates, meta_bst = BST.range_query(*s.f_rating)
+    origin = s.f_origin.strip().lower()
+    without_price = [
+        x for x in candidates
+        if (not s.f_roast or x["roast"] in s.f_roast)
+        and (s.f_serving == "Semua" or x["serving_type"] == s.f_serving)
+        and (not s.f_brew or x["brew_method"] in s.f_brew)
+        and (not s.f_country or x["loc_country"] in s.f_country)
+        and set(s.f_tags) <= set(split_tags(x["flavor_tags"]))
+        and (not origin or origin in f"{x['origin_1']} {x['origin_2']}".lower())
+        and s.f_year[0] <= x["review_year"] <= s.f_year[1]
     ]
+    filtered = [x for x in without_price if s.f_pmin <= x["100g_USD"] <= s.f_pmax]
+    key, descending = SORTS[s.f_sort]
+    items, meta_sort = merge_sort(filtered, key=key, descending=descending)
+    inspector(f"BST range {meta_bst['range']}: {meta_bst['nodes_visited']}/{meta_bst['total_nodes']} node, "
+              f"{meta_bst['time_ms']} ms. Merge Sort: {meta_sort['total_items']:,} data, {meta_sort['time_ms']} ms")
 
-    sort_map = {
-        "Highest Rating": ("rating", True),
-        "Lowest Rating": ("rating", False),
-        "Lowest Price": ("100g_USD", False),
-        "Highest Price": ("100g_USD", True),
-        "Name A - Z": ("name", False),
-    }
-    sort_key, sort_desc = sort_map[sort_choice]
-    sorted_items, meta_sort = merge_sort(filtered, key=sort_key, descending=sort_desc)
-
-    if inspector_on:
-        st.markdown(
-            f"<div class='inspector-bar'>Algorithm Inspector — "
-            f"BST Range ({meta_bst['range']}): visited {meta_bst['nodes_visited']}/{meta_bst['total_nodes']} nodes ({meta_bst['time_ms']} ms) | "
-            f"Merge Sort ({meta_sort['sort_key']}): sorted {meta_sort['total_items']:,} items ({meta_sort['time_ms']} ms).</div>",
-            unsafe_allow_html=True,
-        )
-
-    total_res = len(sorted_items)
-    if total_res == 0:
-        st.warning("Tidak ada kopi yang memenuhi kombinasi filter tersebut.")
-    else:
-        per_page = 12
-        total_pages = max(1, math.ceil(total_res / per_page))
-        if st.session_state.explore_page > total_pages:
-            st.session_state.explore_page = 1
-
-        p_left, p_right = st.columns([3, 1])
-        p_left.write(f"Showing {total_res:,} coffees — Page {st.session_state.explore_page} of {total_pages}")
-        page_num = p_right.number_input("Page", min_value=1, max_value=total_pages, value=st.session_state.explore_page, label_visibility="collapsed")
-        st.session_state.explore_page = int(page_num)
-
-        start_idx = (st.session_state.explore_page - 1) * per_page
-        page_items = sorted_items[start_idx : start_idx + per_page]
-
-        for i in range(0, len(page_items), 3):
-            row_cols = st.columns(3)
-            for j, item in enumerate(page_items[i : i + 3]):
-                with row_cols[j]:
-                    render_coffee_card(item, key_prefix="explore")
+    if not items:
+        if without_price:
+            prices = [x["100g_USD"] for x in without_price]
+            st.warning(f"Tidak ada di rentang harga itu. Dengan filter lain, harga yang tersedia "
+                       f"{money(min(prices))} sampai {money(max(prices))}.")
+        else:
+            st.warning("Kombinasi filter ini tidak punya data. Kurangi salah satu filter atau tekan Reset.")
+        return
+    signature = tuple(str(s[k]) for k in FILTER_DEFAULTS)
+    grid(paginate(items, "catalog", signature), "catalog")
 
 
-# ==============================================================================
-# PAGE 4: ORIGIN TREE & FLAVOR CHAIN
-# ==============================================================================
-elif page == "Origin Tree & Flavor Chain":
-    st.markdown("<h2>Origin Tree, Flavor Chain & BST Finder</h2>", unsafe_allow_html=True)
+def page_explore():
+    st.header("Jelajah")
+    t1, t2, t3 = st.tabs(["Pohon Roaster", "Rantai Rasa", "Cari Rating Terdekat"])
 
-    tab1, tab2, tab3 = st.tabs([
-        "Origin Hierarchy Tree (Recursive)",
-        "Similar Flavor Chain (DFS)",
-        "BST Closest Rating Finder",
-    ])
+    with t1:
+        tree = build_origin_tree(records)
+        inspector(f"Rekursif: {len(tree)} negara, {count_tree_leaves_recursive(tree):,} kopi")
+        ordered, _ = merge_sort(
+            [{"name": k, "total": count_tree_leaves_recursive(v)} for k, v in tree.items()], key="total")
+        totals = {x["name"]: x["total"] for x in ordered}
+        country = st.selectbox("Negara roaster (bukan asal biji)", list(totals),
+                               format_func=lambda k: f"{k} ({totals[k]} kopi)")
+        roasters, _ = merge_sort(
+            [{"name": k, "total": len(v)} for k, v in tree[country].items()], key="total")
 
-    with tab1:
-        origin_tree = build_origin_tree(records)
-        total_leaves = count_tree_leaves_recursive(origin_tree)
-        if inspector_on:
-            st.markdown(
-                f"<div class='inspector-bar'>Algorithm Inspector — Recursive Tree: "
-                f"{len(origin_tree)} countries, {total_leaves:,} coffee leaves counted recursively.</div>",
-                unsafe_allow_html=True,
-            )
-
-        country_list = sorted(origin_tree.keys(), key=lambda x: count_tree_leaves_recursive(origin_tree[x]), reverse=True)
-        selected_country = st.selectbox("Select Roaster Country", country_list)
-
-        def render_tree_recursive(node):
+        def render(node, name):
             if isinstance(node, list):
-                for item in node[:12]:
-                    ca, cb = st.columns([4.5, 1])
-                    ca.write(f"{item['name']} — Rating {item['rating']} | ${item['100g_USD']:.2f} | {item['roast']} | {item['flavor_tags']}")
-                    if cb.button("Detail", key=f"tr_{item['coffee_id']}", use_container_width=True):
-                        show_coffee_detail(int(item["coffee_id"]))
+                with st.expander(f"{name} ({len(node)} kopi)"):
+                    for item in node:
+                        a, b = st.columns([5, 1])
+                        a.write(f"{esc(item['name'])} | rating {item['rating']} | {money(item['100g_USD'])}")
+                        if b.button("Detail", key=f"tree_{item['coffee_id']}"):
+                            show_detail(int(item["coffee_id"]))
                 return
-            if isinstance(node, dict):
-                sorted_keys = sorted(node.keys(), key=lambda k: count_tree_leaves_recursive(node[k]), reverse=True)
-                for k in sorted_keys[:20]:
-                    with st.expander(f"{k} ({count_tree_leaves_recursive(node[k])} coffees)"):
-                        render_tree_recursive(node[k])
+            for child_name, child in node.items():
+                render(child, child_name)
 
-        render_tree_recursive(origin_tree[selected_country])
+        shown = paginate(roasters, "tree", country, 10)
+        render({r["name"]: tree[country][r["name"]] for r in shown}, country)
 
-    with tab2:
-        coffee_labels = {f"#{r['coffee_id']} — {r['name']} ({r['roaster']})": int(r["coffee_id"]) for r in records[:300]}
-        fc1, fc2 = st.columns([3, 1])
-        picked_label = fc1.selectbox("Starting Coffee", list(coffee_labels.keys()))
-        depth = fc2.slider("Chain Depth", 1, 4, 3)
+    with t2:
+        a, b = st.columns([3, 1])
+        start = a.selectbox("Kopi awal (bisa diketik untuk mencari)", list(BY_ID), format_func=label_of, key="chain_id")
+        depth = b.slider("Panjang rantai (1 sampai 4)", 1, 4, key="chain_depth")
+        chain, meta = find_similar_flavor_chain(records, start, depth)
+        inspector(f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, {meta['time_ms']} ms")
+        if meta["depth_reached"] < depth:
+            st.warning(f"Rantai hanya mencapai level {meta['depth_reached']}.")
+        for step in chain:
+            st.caption("Kopi awal" if step["level"] == 0 else f"Level {step['level']}")
+            card(step["coffee"], f"chain{step['level']}")
 
-        chain, meta_chain = find_similar_flavor_chain(records, coffee_labels[picked_label], max_depth=depth)
-        if inspector_on:
-            st.markdown(
-                f"<div class='inspector-bar'>Algorithm Inspector — {meta_chain['algorithm']}: "
-                f"Reached Depth {meta_chain['depth_reached']} ({len(chain)} linked coffees) in {meta_chain['time_ms']} ms.</div>",
-                unsafe_allow_html=True,
-            )
+    with t3:
+        st.number_input(f"Target rating ({R_MIN} sampai {R_MAX})", step=1, key="target_rating", on_change=fix_target)
+        if st.session_state.get("target_note"):
+            st.warning(st.session_state.target_note)
+        found, coffees, meta = BST.find_closest_rating(st.session_state.target_rating)
+        inspector(f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node, {meta['time_ms']} ms")
+        st.write(f"Rating terdekat: **{found}**")
+        grid(paginate(coffees, "bst", found), "bst")
 
-        cols_chain = st.columns(min(len(chain), 4))
-        for idx, step in enumerate(chain):
-            with cols_chain[idx % len(cols_chain)]:
-                st.caption("Starting Coffee (Level 0)" if step["level"] == 0 else f"Similar Match — Level {step['level']}")
-                render_coffee_card(step["coffee"], key_prefix=f"ch_{step['level']}")
 
-    with tab3:
-        target_rating = st.number_input("Target Rating (80 – 100)", min_value=80, max_value=100, value=95, step=1)
-        found_rating, found_coffees, meta_find = rating_bst.find_closest_rating(int(target_rating))
+def page_shelf():
+    st.header("Rak Saya")
+    ids = st.session_state.wishlist
+    if not ids:
+        st.info("Rak masih kosong. Tekan Simpan pada kartu kopi.")
+        return
+    st.caption("Rak tersimpan selama sesi ini saja.")
+    table = pd.DataFrame([BY_ID[i] for i in ids])
+    st.download_button("Unduh CSV", table.to_csv(index=False), "rak_kopi.csv", "text/csv")
+    grid(paginate([BY_ID[i] for i in ids], "shelf", len(ids)), "shelf")
 
-        if inspector_on:
-            st.markdown(
-                f"<div class='inspector-bar'>Algorithm Inspector — {meta_find['algorithm']}: "
-                f"Target {meta_find['target']} → found node {meta_find['found_rating']} "
-                f"(visited {meta_find['nodes_visited']}/{meta_find['total_nodes']} nodes in {meta_find['time_ms']} ms).</div>",
-                unsafe_allow_html=True,
-            )
 
-        st.write(f"Found {len(found_coffees)} coffees at BST node rating {found_rating}:")
-        for i in range(0, min(len(found_coffees), 12), 3):
-            row_cols = st.columns(3)
-            for j, item in enumerate(found_coffees[i : i + 3]):
-                with row_cols[j]:
-                    render_coffee_card(item, key_prefix="bst_f")
+def page_compare():
+    st.header("Bandingkan 2 Kopi")
+    ids = st.multiselect("Pilih 2 kopi (bisa diketik untuk mencari)", list(BY_ID),
+                         format_func=label_of, key="compare_ids", max_selections=2)
+    if len(ids) < 2:
+        st.info(f"Terpilih {len(ids)} dari 2.")
+        return
+    c1, c2 = BY_ID[ids[0]], BY_ID[ids[1]]
+    axes = radar_axes([c1, c2])
+    st.plotly_chart(radar([c1, c2], axes))
+    if len(axes) == 4:
+        st.caption("Jenis sajian berbeda, jadi Acidity dan With Milk tidak dibandingkan di grafik.")
+
+    def column(c):
+        return [c["name"], c["roaster"], c["roast"], c["serving_type"], c["brew_method"],
+                f"{c['origin_1']}, {c['origin_2']}", str(c["rating"]), f"${c['100g_USD']:.2f}",
+                f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}", c["flavor_tags"]]
+
+    st.dataframe(pd.DataFrame({
+        "Atribut": ["Nama", "Roaster", "Roast", "Sajian", "Seduh", "Asal", "Rating",
+                    "Harga / 100g", "Agtron", "Rasa"],
+        "Kopi 1": column(c1),
+        "Kopi 2": column(c2),
+    }), hide_index=True)
+
+
+# ============================ NAVIGASI ============================
+with st.sidebar:
+    st.title("Koffee Craft")
+    st.radio("Menu", PAGES, key="page")
+    st.toggle("Algorithm Inspector", value=True, key="inspector")
+    st.caption(f"Rak: {len(st.session_state.wishlist)} | Banding: {len(st.session_state.compare_ids)}/2")
+
+{
+    "Dashboard": page_dashboard,
+    "Cari Kopi": page_search,
+    "Katalog": page_catalog,
+    "Jelajah": page_explore,
+    "Rak Saya": page_shelf,
+    "Bandingkan": page_compare,
+}[st.session_state.page]()
+
+reopen = st.session_state.pop("reopen", None)
+if reopen is not None:
+    show_detail(reopen)
