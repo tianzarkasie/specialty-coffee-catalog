@@ -7,6 +7,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+import ui
 from algorithms import (
     build_origin_tree,
     build_rating_bst,
@@ -29,7 +30,7 @@ SORTS = {
     "Nama A - Z": ("name", False),
     "Review terbaru": ("review_year", True),
 }
-PAGES = ["Dashboard", "Cari Kopi", "Katalog", "Jelajah", "Rak Saya", "Bandingkan"]
+PAGES = ["Beranda", "Cari Kopi", "Katalog", "Jelajah", "Rak Saya", "Bandingkan"]
 PER_PAGE = 12
 
 
@@ -80,7 +81,8 @@ FILTER_DEFAULTS = {
 }
 DEFAULTS = {
     **FILTER_DEFAULTS,
-    "page": "Dashboard",
+    "page": "Beranda",
+    "inspector": True,
     "wishlist": [],
     "compare_ids": [],
     "q": "",
@@ -225,6 +227,7 @@ def show_detail(cid):
 
     left, right = st.columns(2)
     with left:
+        ui.photo(ui.coffee_image(c["roast"], cid))
         st.plotly_chart(radar([c], radar_axes([c])))
     with right:
         st.write(f"**Asal biji:** {esc(c['origin_1'])}, {esc(c['origin_2'])}")
@@ -256,7 +259,8 @@ def show_detail(cid):
 
 def card(c, prefix):
     cid = int(c["coffee_id"])
-    with st.container(border=True):
+    with st.container(border=True, key=f"card_{prefix}_{cid}"):
+        ui.photo(ui.coffee_image(c["roast"], cid))
         if "match_score" in c:
             st.caption(f"{c['match_score']}% cocok")
         st.markdown(f"**{esc(c['name'])}**")
@@ -281,8 +285,76 @@ def grid(items, prefix):
 
 
 # ============================ HALAMAN ============================
-def page_dashboard():
-    st.header("Dashboard")
+FEATURES = [
+    ("Cari Kopi", "Cari Kopi", ui.CUP,
+     "Ketik nama, roaster, asal, atau rasa. Salah ketik tetap ditemukan, lengkap dengan persentase kecocokan."),
+    ("Katalog", "Katalog", ui.TOOLS,
+     "Saring berdasarkan roast, rasa, harga, rating, dan lainnya, lalu urutkan sesukamu."),
+    ("Jelajah", "Jelajah", ui.BREWING,
+     "Telusuri kopi per negara roaster, ikuti rantai rasa yang mirip, atau cari rating terdekat."),
+    ("Rak Saya", "Rak Saya", ui.LATTES,
+     "Kumpulkan kopi favorit dengan tombol Simpan, lalu unduh daftarnya sebagai CSV."),
+    ("Bandingkan", "Bandingkan", ui.CHEERS,
+     "Pilih dua kopi dan lihat perbedaan profil rasa, harga, rating, dan asalnya."),
+]
+ROAST_NOTES = {
+    "Light": ui.BLACK, "Medium-Light": ui.CUP, "Medium": ui.GRIND,
+    "Medium-Dark": ui.ESPRESSO, "Dark": ui.BEANS,
+}
+
+
+def open_roast(roast):
+    reset_filters()
+    st.session_state.f_roast = [roast]
+    ui.go("Katalog")
+
+
+def page_home():
+    with st.container(key="hero"):
+        st.markdown(
+            "<div class='hero-ghost'>SPECIALTY</div>"
+            f"<div class='hero-kicker'>Arsip ulasan kopi spesialti {Y_MIN} - {Y_MAX}</div>"
+            "<div class='hero-title'>Temukan kopi<br>yang pas di lidahmu.</div>"
+            f"<div class='hero-sub'>{len(df):,} ulasan dengan profil rasa, harga, dan cerita asalnya. "
+            "Cari, saring, dan bandingkan dalam satu tempat.</div>",
+            unsafe_allow_html=True,
+        )
+        with st.container(horizontal=True):
+            st.button("Cari kopi sekarang", type="primary", on_click=ui.go, args=("Cari Kopi",), key="hero_search")
+            st.button("Lihat katalog", on_click=ui.go, args=("Katalog",), key="hero_catalog")
+        st.markdown(
+            "<div class='hero-stats'>"
+            f"<div><b>{len(df):,}</b>kopi</div><div><b>{df['roaster'].nunique()}</b>roaster</div>"
+            f"<div><b>{df['loc_country'].nunique()}</b>negara roaster</div>"
+            f"<div><b>{df['rating'].mean():.2f}</b>rata-rata rating</div></div>"
+            "<a class='scroll-cue' href='#fitur' target='_self'>Scroll ke bawah ↓</a>",
+            unsafe_allow_html=True,
+        )
+
+    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, pilih sesuai kebutuhanmu.", "fitur")
+    for start in (0, 3):
+        for i, col in enumerate(st.columns(3)):
+            if start + i >= len(FEATURES):
+                continue
+            title, page, image, text = FEATURES[start + i]
+            with col, st.container(border=True, key=f"feat_{start + i}"):
+                ui.photo(ui.img(image, 600))
+                st.markdown(f"<div class='feat-title'>{title}</div><div class='feat-text'>{text}</div>",
+                            unsafe_allow_html=True)
+                st.button(f"Buka {title}", key=f"go_{page}", on_click=ui.go, args=(page,))
+
+    ui.section("Pilih tingkat sangrai", "Klik untuk langsung membuka katalog dengan roast tersebut.")
+    for col, roast in zip(st.columns(5), ROAST_ORDER):
+        with col:
+            ui.photo(ui.img(ROAST_NOTES[roast], 400))
+            total = int((df["roast"] == roast).sum())
+            st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
+
+    ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
+    dashboard()
+
+
+def dashboard():
     a, b, c, d = st.columns(4)
     a.metric("Total kopi", f"{len(df):,}")
     b.metric("Roaster / Negara", f"{df['roaster'].nunique()} / {df['loc_country'].nunique()}")
@@ -318,14 +390,17 @@ def page_dashboard():
             st.dataframe(table)
         st.caption("Sel kosong berarti atribut tersebut tidak dinilai.")
 
-    st.subheader("Pilihan teratas")
+    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
     top, meta = merge_sort(records, key="rating", descending=True)
     inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
     grid(top[:3], "top")
 
 
 def page_search():
-    st.header("Cari Kopi")
+    ui.banner("Cari Kopi", "Pencarian yang memaafkan salah ketik.", ui.CUP,
+              ["Ketik nama, roaster, asal, atau rasa lalu Enter.",
+               "Atur minimal kecocokan jika hasil terlalu banyak atau sedikit.",
+               "Tekan Detail, Simpan, atau Banding pada kartu."])
     query = st.text_input("Nama, roaster, asal, atau rasa", key="q", max_chars=60,
                           placeholder="contoh: ethiop, geisa, chocolat berry")
     a, b = st.columns([3, 1])
@@ -351,7 +426,10 @@ def page_search():
 
 
 def page_catalog():
-    st.header("Katalog")
+    ui.banner("Katalog", "Saring seluruh koleksi sesuai selera dan anggaran.", ui.TOOLS,
+              ["Isi filter yang kamu perlukan, sisanya biarkan kosong.",
+               "Pilih urutan: rating, harga, nama, atau tahun.",
+               "Tekan Reset filter untuk mulai dari awal."])
     s = st.session_state
     with st.expander("Filter", expanded=True):
         st.caption("Pilihan yang dikosongkan berarti semua.")
@@ -407,7 +485,10 @@ def page_catalog():
 
 
 def page_explore():
-    st.header("Jelajah")
+    ui.banner("Jelajah", "Tiga cara menemukan kopi tanpa tahu namanya.", ui.BREWING,
+              ["Pohon Roaster: pilih negara, lalu buka nama roaster.",
+               "Rantai Rasa: pilih satu kopi, dapatkan yang mirip secara berantai.",
+               "Rating Terdekat: masukkan angka rating yang kamu cari."])
     t1, t2, t3 = st.tabs(["Pohon Roaster", "Rantai Rasa", "Cari Rating Terdekat"])
 
     with t1:
@@ -459,10 +540,14 @@ def page_explore():
 
 
 def page_shelf():
-    st.header("Rak Saya")
+    ui.banner("Rak Saya", "Daftar kopi favoritmu.", ui.LATTES,
+              ["Tekan Simpan pada kartu kopi mana pun.",
+               "Tekan Tersimpan untuk mengeluarkannya.",
+               "Unduh CSV agar daftar tidak hilang saat sesi berakhir."])
     ids = st.session_state.wishlist
     if not ids:
         st.info("Rak masih kosong. Tekan Simpan pada kartu kopi.")
+        st.button("Buka Katalog", type="primary", on_click=ui.go, args=("Katalog",))
         return
     st.caption("Rak tersimpan selama sesi ini saja.")
     table = pd.DataFrame([BY_ID[i] for i in ids])
@@ -471,7 +556,10 @@ def page_shelf():
 
 
 def page_compare():
-    st.header("Bandingkan 2 Kopi")
+    ui.banner("Bandingkan", "Dua kopi, berdampingan.", ui.CHEERS,
+              ["Pilih di kotak bawah, atau tekan Banding pada kartu.",
+               "Bandingkan bentuk grafik profil rasanya.",
+               "Cek tabel harga, rating, asal, dan seduhan."])
     ids = st.multiselect("Pilih 2 kopi (bisa diketik untuk mencari)", list(BY_ID),
                          format_func=label_of, key="compare_ids", max_selections=2)
     if len(ids) < 2:
@@ -497,20 +585,22 @@ def page_compare():
 
 
 # ============================ NAVIGASI ============================
-with st.sidebar:
-    st.title("Koffee Craft")
-    st.radio("Menu", PAGES, key="page")
-    st.toggle("Algorithm Inspector", value=True, key="inspector")
-    st.caption(f"Rak: {len(st.session_state.wishlist)} | Banding: {len(st.session_state.compare_ids)}/2")
+ui.inject_css()
+ui.navbar()
+ui.scroll_top_on_change()
 
 {
-    "Dashboard": page_dashboard,
+    "Beranda": page_home,
     "Cari Kopi": page_search,
     "Katalog": page_catalog,
     "Jelajah": page_explore,
     "Rak Saya": page_shelf,
     "Bandingkan": page_compare,
 }[st.session_state.page]()
+
+st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
+            unsafe_allow_html=True)
+st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
 reopen = st.session_state.pop("reopen", None)
 if reopen is not None:
