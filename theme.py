@@ -21,28 +21,43 @@ ROAST_COLORS = {
     "Dark": "#2A1810",
 }
 
+# Warna khusus chart di panel dashboard yang gelap
+DARK_BG   = "#1E0F08"
+CREAM     = "#F6E7D2"
+SOFT      = "#CDB9A2"
+ACCENT    = "#E0A266"
+GRID_DARK = "rgba(246,231,210,.14)"
+DARK_COLORWAY = ["#E0A266", "#F6E7D2", "#C4773B", "#F2D9B3", "#9A5A32", "#B89A82"]
+ROAST_COLORS_DARK = {
+    "Light": "#F2D9B3",
+    "Medium-Light": "#E0A266",
+    "Medium": "#C4773B",
+    "Medium-Dark": "#9A5A32",
+    "Dark": "#6E4026",
+}
+
 FONT_BODY = "Plus Jakarta Sans, sans-serif"
 FONT_HEAD = "Playfair Display, serif"
 
 
 def apply_coffee_theme(fig, title=None, height=300):
-    """Terapkan tema kopi. Judul bawaan px dipertahankan kalau title tidak diisi."""
+    """Tema chart untuk panel gelap. Judul bawaan px dipertahankan kalau title tidak diisi."""
     text = title or (fig.layout.title.text if fig.layout.title else None)
     fig.update_layout(
-        title=dict(text=text, x=0, font=dict(family=FONT_HEAD, size=18, color=DARK_BROWN)),
-        font=dict(family=FONT_BODY, size=12, color=MID_BROWN),
+        title=dict(text=text, x=0, font=dict(family=FONT_HEAD, size=18, color=CREAM)),
+        font=dict(family=FONT_BODY, size=12, color=SOFT),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        colorway=COFFEE_COLORWAY,
+        colorway=DARK_COLORWAY,
         height=height,
         margin=dict(l=10, r=10, t=50 if text else 20, b=10),
-        legend=dict(font=dict(color=MID_BROWN)),
-        hoverlabel=dict(bgcolor=DARK_BROWN, font=dict(color="#FFFFFF", family=FONT_BODY)),
+        legend=dict(font=dict(color=CREAM)),
+        hoverlabel=dict(bgcolor=CREAM, font=dict(color=DARK_BROWN, family=FONT_BODY)),
     )
-    fig.update_xaxes(showgrid=False, linecolor=GRID, tickfont=dict(color=MID_BROWN),
-                     title_font=dict(color=MID_BROWN))
-    fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID,
-                     tickfont=dict(color=MID_BROWN), title_font=dict(color=MID_BROWN))
+    fig.update_xaxes(showgrid=False, linecolor=GRID_DARK, tickfont=dict(color=SOFT),
+                     title_font=dict(color=SOFT))
+    fig.update_yaxes(gridcolor=GRID_DARK, zerolinecolor=GRID_DARK, linecolor=GRID_DARK,
+                     tickfont=dict(color=SOFT), title_font=dict(color=SOFT))
     return fig
 
 
@@ -52,7 +67,7 @@ def show(fig, height=300):
 
 
 def inject_dashboard_css():
-    """Tema untuk st.metric dan st.tabs di dashboard."""
+    """Tema untuk st.metric dan st.tabs (versi terang, dipakai di luar panel gelap)."""
     st.markdown("""
     <style>
     [data-testid="stMetric"] {
@@ -73,7 +88,7 @@ def inject_dashboard_css():
     """, unsafe_allow_html=True)
 
 
-# Jadikan tema default untuk semua chart Plotly
+# Template default (untuk chart di luar dashboard, mis. radar)
 pio.templates["coffee"] = go.layout.Template(
     layout=dict(
         font=dict(family=FONT_BODY, color=MID_BROWN),
