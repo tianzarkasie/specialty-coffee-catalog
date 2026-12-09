@@ -812,10 +812,6 @@ st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari
             unsafe_allow_html=True)
 st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
-st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
-            unsafe_allow_html=True)
-st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
-
 reopen = st.session_state.pop("reopen", None)
 if reopen is not None:
     show_detail(reopen)
