@@ -93,6 +93,43 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 .taste { font-size: .82rem; color: #8A5A34; letter-spacing: .5px; margin: 2px 0 8px; }
 .taste-text { color: #6E5949; font-size: .9rem; margin-bottom: 8px; }
 .feat-text { color: #6E5949; font-size: .88rem; min-height: 88px; }
+/* Isi kartu: tinggi teks dibuat seragam supaya semua kartu sama panjang */
+.card-name {
+  font-weight: 700; color: #2A1810; line-height: 1.35; margin-top: 6px;
+  min-height: 2.7em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-meta {
+  color: #7A6453; font-size: .85rem; margin: 2px 0 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.card-rating { color: #2A1810; font-size: .95rem; margin-bottom: 6px; }
+.card-tags {
+  color: #7A6453; font-size: .82rem; line-height: 1.4;
+  min-height: 4.2em;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* Rating asam / pahit / manis, gaya angka + bintang */
+.taste-row { display: flex; margin: 10px 0 8px; }
+.taste-item { flex: 1; text-align: center; padding: 2px 6px; }
+.taste-item + .taste-item { border-left: 1px solid #E9DCCB; }
+.taste-num { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 800; color: #2A1810; line-height: 1.1; }
+.taste-stars { font-size: 1rem; letter-spacing: 2px; margin: 2px 0; }
+.taste-stars .on  { color: #C4773B; }
+.taste-stars .off { color: #E9DCCB; }
+.taste-label { font-size: .75rem; color: #7A6453; }
+
+/* Tombol "Show more" (expander deskripsi) */
+[class*="st-key-card_"] [data-testid="stExpander"] { border: none; }
+[class*="st-key-card_"] [data-testid="stExpander"] summary { color: #C4773B; font-weight: 600; padding-left: 0; }
+
+/* Kartu satu baris ikut sama tinggi, juga saat salah satu "Show more" dibuka */
+[data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) { align-items: stretch; }
+[data-testid="stColumn"]:has([class*="st-key-card_"]) > [data-testid="stVerticalBlock"],
+[data-testid="stColumn"]:has([class*="st-key-card_"]) > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"],
+[data-testid="stColumn"]:has([class*="st-key-card_"]) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"],
+[class*="st-key-card_"] { height: 100%; }
 .footer { margin-top: 56px; padding: 28px; border-radius: 22px; background: #2A1810; color: #CDB9A2; text-align: center; }
 
 /* Muncul halus saat di-scroll (browser yang mendukung) */
