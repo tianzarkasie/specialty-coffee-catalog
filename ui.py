@@ -169,7 +169,7 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
   background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 
-/* Tombol bookmark: seukuran ikonnya saja, tanpa bulatan */
+/* Tombol bookmark: gambar SVG penuh, tanpa bulatan */
 [class*="st-key-dlg_save_"] { width: auto !important; flex: 0 0 auto; }
 [class*="st-key-dlg_save_"] button {
   background: transparent; border: 0; box-shadow: none;
@@ -178,14 +178,23 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 [class*="st-key-dlg_save_"] button:hover,
 [class*="st-key-dlg_save_"] button:focus,
 [class*="st-key-dlg_save_"] button:active { background: transparent; box-shadow: none; }
-[class*="st-key-dlg_save_"] [data-testid="stMarkdownContainer"] { display: none; }
-[class*="st-key-dlg_save_"] [data-testid="stIconMaterial"] { font-size: 2.6rem; margin: 0; }
+[class*="st-key-dlg_save_"] [data-testid="stMarkdownContainer"],
+[class*="st-key-dlg_save_"] [data-testid="stIconMaterial"] { display: none; }
+[class*="st-key-dlg_save_"] button::before {
+  content: ""; display: block; width: 32px; height: 40px;
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+}
 
 /* Belum disimpan: putih penuh, garis tepi sangat tipis */
-.st-key-dlg_save_off [data-testid="stIconMaterial"] { color: #FFFFFF; -webkit-text-stroke: 0.6px #B8A593; }
+.st-key-dlg_save_off button::before {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='0.8'/%3E%3C/svg%3E");
+}
 
 /* Sudah disimpan: terisi penuh cokelat tua */
-.st-key-dlg_save_on [data-testid="stIconMaterial"] { color: #2A1810; -webkit-text-stroke: 0; }
+.st-key-dlg_save_on button::before {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
+}
+
 /* Tiga kolom tengah: Asal biji | Rating | Rasa */
 .stat-row { display: flex; margin: 16px 0 26px; }
 .stat-item { flex: 1; text-align: center; padding: 2px 6px; min-width: 0; }
