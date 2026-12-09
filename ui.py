@@ -62,7 +62,7 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 
 /* Hero */
 .st-key-hero {
-  min-height: calc(100vh - 120px); justify-content: center; position: relative; overflow: hidden;
+    min-height: 520px; justify-content: center; position: relative; overflow: hidden;
   padding: 56px clamp(24px, 6vw, 72px); border-radius: 28px;
   background: linear-gradient(90deg, rgba(25,12,6,.95) 35%, rgba(25,12,6,.35)), url('__HERO__') center/cover, #2A1810;
 }
@@ -223,6 +223,26 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 [class*="st-key-card_"] { height: 100%; }
 .footer { margin-top: 56px; padding: 28px; border-radius: 22px; background: #2A1810; color: #CDB9A2; text-align: center; }
 
+/* Dashboard: panel gelap dengan foto kopi */
+.st-key-dash {
+  margin-top: 56px; padding: 40px clamp(20px, 4vw, 48px) 36px; border-radius: 28px;
+  background: linear-gradient(rgba(25,12,6,.93), rgba(25,12,6,.90)), url('__DASH__') center/cover, #1E0F08;
+}
+.st-key-dash .section { margin-top: 0; }
+.st-key-dash .section h2 { color: #FFF6EA; }
+.st-key-dash .section p { color: #CDB9A2; }
+.st-key-dash [data-testid="stMarkdownContainer"] p,
+.st-key-dash [data-testid="stMarkdownContainer"] strong { color: #E7D6C2; }
+.st-key-dash [data-testid="stCaptionContainer"] { color: #CDB9A2; }
+.st-key-dash [data-testid="stMetric"] { background: rgba(255,255,255,.06); border: 1px solid rgba(246,231,210,.2); }
+.st-key-dash [data-testid="stMetric"] [data-testid="stMetricLabel"] p { color: #CDB9A2; }
+.st-key-dash [data-testid="stMetric"] [data-testid="stMetricValue"] { color: #FFF6EA; }
+.st-key-dash .stTabs [data-baseweb="tab"] { color: #CDB9A2; }
+.st-key-dash .stTabs [aria-selected="true"] { color: #E0A266; }
+.st-key-dash .stTabs [data-baseweb="tab-highlight"] { background-color: #E0A266; }
+.st-key-dash .stTabs [data-baseweb="tab-border"] { background-color: rgba(246,231,210,.2); }
+.st-key-dash [data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
+
 /* Muncul halus saat di-scroll (browser yang mendukung) */
 @supports (animation-timeline: view()) {
   .section, .photo { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
@@ -237,7 +257,8 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 
 
 def inject_css():
-    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)), unsafe_allow_html=True)
+    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)).replace("__DASH__", img(ESPRESSO, 1600)),
+                unsafe_allow_html=True)
 
 
 def go(page):
