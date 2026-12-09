@@ -119,9 +119,10 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 }
 .stat-label { font-size: .75rem; color: #7A6453; margin-top: 4px; }
 
-/* Bintang rating: bintang kosong di belakang, bintang terisi dipotong sesuai nilai */
-.star-rate { position: relative; display: inline-block; font-size: .85rem; letter-spacing: 2px; line-height: 1; color: #E9DCCB; margin-top: 3px; }
-.star-rate span { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: #C4773B; }
+/* Bintang rating: 5 bintang, yang terisi sesuai rating */
+.star-rate { font-size: .95rem; letter-spacing: 2px; line-height: 1; margin-bottom: 3px; }
+.star-rate .on  { color: #C4773B; }
+.star-rate .off { color: #E9DCCB; }
 
 
 /* Kartu satu baris ikut sama tinggi, juga saat salah satu "Show more" dibuka */
