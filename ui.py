@@ -174,6 +174,7 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 [class*="st-key-dlg_save_"] button {
   background: transparent; border: 0; box-shadow: none;
   padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
+  display: flex; align-items: center; justify-content: center;
 }
 [class*="st-key-dlg_save_"] button:hover,
 [class*="st-key-dlg_save_"] button:focus,
@@ -181,10 +182,12 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 [class*="st-key-dlg_save_"] [data-testid="stMarkdownContainer"],
 [class*="st-key-dlg_save_"] [data-testid="stIconMaterial"] { display: none; }
 [class*="st-key-dlg_save_"] button::before {
-  content: ""; display: block; width: 32px; height: 40px;
+  content: ""; display: block;
+  flex: 0 0 auto;
+  width: 30px; min-width: 30px;
+  height: 42px; min-height: 42px;
   background-repeat: no-repeat; background-position: center; background-size: contain;
 }
-
 /* Belum disimpan: putih penuh, garis tepi sangat tipis */
 .st-key-dlg_save_off button::before {
   background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='0.8'/%3E%3C/svg%3E");
