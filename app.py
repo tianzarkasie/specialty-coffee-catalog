@@ -464,18 +464,18 @@ def page_home():
             unsafe_allow_html=True,
         )
 
-    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, pilih sesuai kebutuhanmu.", "fitur")
-    for start in (0, 3):
-        for i, col in enumerate(st.columns(3)):
-            if start + i >= len(FEATURES):
-                continue
-            title, page, image, text = FEATURES[start + i]
-            with col, st.container(border=True, key=f"feat_{start + i}"):
-                ui.photo(ui.img(image, 600))
-                st.markdown(f"<div class='feat-title'>{title}</div><div class='feat-text'>{text}</div>",
-                            unsafe_allow_html=True)
+    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, geser ke samping untuk melihat semuanya.", "fitur")
+    with st.container(horizontal=True, key="carousel"):
+        for i, (title, page, image, text) in enumerate(FEATURES):
+            with st.container(border=True, key=f"feat_{i}"):
+                st.markdown(
+                    "<div class='fc-photo' style=\"background-image:"
+                    "linear-gradient(180deg,rgba(25,12,6,0) 40%,rgba(25,12,6,.8)),"
+                    f"url('{ui.img(image, 700)}')\"><div class='fc-title'>{title}</div></div>"
+                    f"<div class='fc-text'>{text}</div>",
+                    unsafe_allow_html=True,
+                )
                 st.button(f"Buka {title}", key=f"go_{page}", on_click=ui.go, args=(page,))
-
     ui.section("Pilih tingkat sangrai", "Klik untuk langsung membuka katalog dengan roast tersebut.")
     for col, roast in zip(st.columns(5), ROAST_ORDER):
         with col:
