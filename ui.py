@@ -376,13 +376,7 @@ EXTRA_CSS = """
   background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
 }
 
-/* Toast (notifikasi) di kanan atas */
-[data-testid="stToastContainer"] { top: 84px !important; bottom: auto !important; right: 20px !important; left: auto !important; }
-[data-testid="stToast"] {
-  background: #F3E4D1 !important; border: 1px solid #E6D2B8; border-radius: 20px;
-  padding: 14px 16px; box-shadow: 0 14px 34px rgba(60, 35, 15, .22);
-}
-[data-testid="stToast"] p, [data-testid="stToast"] span { color: #2A1810; }
+
 </style>
 """
 
