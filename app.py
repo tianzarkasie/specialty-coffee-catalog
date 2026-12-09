@@ -195,7 +195,6 @@ DEFAULTS = {
     "target_rating": 95,
     "chain_id": int(records[0]["coffee_id"]),
     "chain_depth": 3,
-    "compare_notice": False,
 }
 for key, value in DEFAULTS.items():
     # disimpan ulang agar nilai widget tidak hilang saat pindah halaman
@@ -236,38 +235,17 @@ def toggle_compare(cid):
     was = len(items)
     if cid in items:
         items.remove(cid)
-        st.session_state.compare_notice = False
     else:
         if len(items) >= 2:
             removed = items.pop(0)
             st.toast(f"Slot penuh. '{BY_ID[removed]['name']}' diganti.")
         items.append(cid)
         if len(items) == 1:
-            st.session_state.compare_notice = True
-        else:
-            st.session_state.compare_notice = False
-            if was == 1:  # pilihan kedua: langsung ke halaman Bandingkan
-                ui.go("Bandingkan")
+            st.toast("**Baru 1 dari 2 kopi terpilih**\n\nPilih satu kopi lagi untuk mulai membandingkan.",
+                     icon=":material/compare_arrows:")
+        elif was == 1:  # pilihan kedua: langsung ke halaman Bandingkan
+            ui.go("Bandingkan")
     st.session_state.compare_ids = items
-
-
-def dismiss_notice():
-    st.session_state.compare_notice = False
-
-
-def compare_notice():
-    """Notifikasi kanan atas: baru satu kopi yang dipilih untuk dibandingkan."""
-    if not st.session_state.get("compare_notice"):
-        return
-    with st.container(key="notice", horizontal=True, vertical_alignment="center"):
-        st.markdown(
-            "<div class='nt-wrap'><div class='nt-icon'>⇄</div><div>"
-            "<div class='nt-title'>Baru 1 dari 2 kopi terpilih</div>"
-            "<div class='nt-sub'>Pilih satu kopi lagi untuk mulai membandingkan.</div>"
-            "</div></div>",
-            unsafe_allow_html=True,
-        )
-        st.button("Tutup", key="notice_close", icon=":material/close:", on_click=dismiss_notice)
 
 def inspector(text):
     if st.session_state.get("inspector", True):
@@ -842,4 +820,6 @@ reopen = st.session_state.pop("reopen", None)
 if reopen is not None:
     show_detail(reopen)
 
-compare_notice()
+reopen = st.session_state.pop("reopen", None)
+if reopen is not None:
+    show_detail(reopen)
