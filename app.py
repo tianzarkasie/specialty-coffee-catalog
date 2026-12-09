@@ -812,14 +812,11 @@ def page_compare():
 
 
 # ============================ NAVIGASI ============================
-ui.inject_css()
-ui.navbar()
-ui.scroll_top_on_change()
+# ============================ NAVIGASI ============================
 ui.inject_css()
 ui.navbar()
 ui.scroll_top_on_change()
 compare_notice()
-
 
 {
     "Beranda": page_home,
