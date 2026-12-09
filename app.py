@@ -195,6 +195,7 @@ DEFAULTS = {
     "target_rating": 95,
     "chain_id": int(records[0]["coffee_id"]),
     "chain_depth": 3,
+    "compare_notice": False,
 }
 for key, value in DEFAULTS.items():
     # disimpan ulang agar nilai widget tidak hilang saat pindah halaman
@@ -232,15 +233,41 @@ def toggle_wishlist(cid):
 
 def toggle_compare(cid):
     items = list(st.session_state.compare_ids)
+    was = len(items)
     if cid in items:
         items.remove(cid)
+        st.session_state.compare_notice = False
     else:
         if len(items) >= 2:
             removed = items.pop(0)
             st.toast(f"Slot penuh. '{BY_ID[removed]['name']}' diganti.")
         items.append(cid)
+        if len(items) == 1:
+            st.session_state.compare_notice = True
+        else:
+            st.session_state.compare_notice = False
+            if was == 1:  # pilihan kedua: langsung ke halaman Bandingkan
+                ui.go("Bandingkan")
     st.session_state.compare_ids = items
 
+
+def dismiss_notice():
+    st.session_state.compare_notice = False
+
+
+def compare_notice():
+    """Notifikasi kanan atas: baru satu kopi yang dipilih untuk dibandingkan."""
+    if not st.session_state.get("compare_notice"):
+        return
+    with st.container(key="notice", horizontal=True, vertical_alignment="center"):
+        st.markdown(
+            "<div class='nt-wrap'><div class='nt-icon'>⇄</div><div>"
+            "<div class='nt-title'>Baru 1 dari 2 kopi terpilih</div>"
+            "<div class='nt-sub'>Pilih satu kopi lagi untuk mulai membandingkan.</div>"
+            "</div></div>",
+            unsafe_allow_html=True,
+        )
+        st.button("Tutup", key="notice_close", icon=":material/close:", on_click=dismiss_notice)
 
 def inspector(text):
     if st.session_state.get("inspector", True):
@@ -378,12 +405,15 @@ def show_detail(cid):
             st.rerun()
         if st.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
                      on_click=toggle_compare, args=(cid,), width="stretch"):
-            st.session_state.reopen = cid
+            if st.session_state.page != "Bandingkan":
+                st.session_state.reopen = cid
             st.rerun()
                     
 def card(c, prefix):
     cid = int(c["coffee_id"])
     where = f"{c['roaster']}, {c['loc_country']}"
+    saved = cid in st.session_state.wishlist
+    compared = cid in st.session_state.compare_ids
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
         if "match_score" in c:
@@ -395,11 +425,13 @@ def card(c, prefix):
             + taste_bars(c),
             unsafe_allow_html=True,
         )
-        b, d = st.columns(2)
-        b.button("Tersimpan" if cid in st.session_state.wishlist else "Simpan",
-                 key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,), width="stretch")
-        d.button("Dipilih" if cid in st.session_state.compare_ids else "Banding",
-                 key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,), width="stretch")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
+                      key=f"bm_{'on' if saved else 'off'}_{prefix}_{cid}",
+                      help="Hapus dari Rak" if saved else "Simpan ke Rak",
+                      on_click=toggle_wishlist, args=(cid,), width="content")
+            st.button("Dipilih" if compared else "Banding", key=f"{prefix}_c_{cid}",
+                      on_click=toggle_compare, args=(cid,), width="stretch")
         if st.button("Detail", key=f"{prefix}_d_{cid}", width="stretch"):
             show_detail(cid)
             
@@ -783,6 +815,11 @@ def page_compare():
 ui.inject_css()
 ui.navbar()
 ui.scroll_top_on_change()
+ui.inject_css()
+ui.navbar()
+ui.scroll_top_on_change()
+compare_notice()
+
 
 {
     "Beranda": page_home,
