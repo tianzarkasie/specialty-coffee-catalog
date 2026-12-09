@@ -226,7 +226,7 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 /* Dashboard: panel gelap dengan foto kopi */
 .st-key-dash {
   margin-top: 56px; padding: 40px clamp(20px, 4vw, 48px) 36px; border-radius: 28px;
-  background: linear-gradient(rgba(25,12,6,.93), rgba(25,12,6,.90)), url('__DASH__') center/cover, #1E0F08;
+  background: linear-gradient(rgba(25,12,6,.90), rgba(25,12,6,.86)), url('__DASH__') center bottom/cover, #1E0F08;
 }
 .st-key-dash .section { margin-top: 0; }
 .st-key-dash .section h2 { color: #FFF6EA; }
@@ -257,9 +257,8 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 
 
 def inject_css():
-    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)).replace("__DASH__", img(ESPRESSO, 1600)),
+    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)).replace("__DASH__", img(BEANS, 1600)),
                 unsafe_allow_html=True)
-
 
 def go(page):
     st.session_state.page = page
