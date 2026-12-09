@@ -323,7 +323,13 @@ ROAST_CSS = """
 EXTRA_CSS = """
 <style>
 /* Bookmark di kartu */
-[class*="st-key-bm_"] { width: auto !important; flex: 0 0 auto; }
+[class*="st-key-card_"] { position: relative; }
+[class*="st-key-bm_"] {
+  position: absolute; top: 178px; right: 14px; z-index: 3;
+  width: auto !important;
+}
+.card-name, .card-meta { padding-right: 38px; }
+
 [class*="st-key-bm_"] button {
   background: transparent; border: 0; box-shadow: none;
   padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
