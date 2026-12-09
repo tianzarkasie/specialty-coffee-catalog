@@ -409,18 +409,20 @@ def navbar():
 
 
 def scroll_top_on_change():
-    """Streamlit mempertahankan posisi scroll, jadi naikkan lagi saat ganti halaman."""
-    s = st.session_state
-    if s.get("last_page") == s.page:
-        return
-    s.last_page = s.page
-    s.nav_count = s.get("nav_count", 0) + 1
-    script = (f"<script>/*{s.nav_count}*/(window.parent||window).document"
-              ".querySelector('[data-testid=\"stMain\"]')?.scrollTo(0,0)</script>")
-    try:
-        st.html(script, unsafe_allow_javascript=True)
-    except TypeError:  # Streamlit lama
-        components.html(script, height=0)
+    """Scroll ke atas hanya saat pindah halaman. Elemen selalu dirender agar layout tidak bergeser."""
+    page = st.session_state.page
+    n = st.session_state.get("_scroll_n", 0)
+    if st.session_state.get("_last_page") != page:
+        st.session_state["_last_page"] = page
+        n += 1
+        st.session_state["_scroll_n"] = n
+    st.html(
+        f"<div style='display:none' data-n='{n}'></div>"
+        f"<script>/* {n} */"
+        "(function(){var m=document.querySelector('[data-testid=\"stMain\"]');"
+        "if(m){m.scrollTo(0,0);} window.scrollTo(0,0);})();</script>",
+        unsafe_allow_javascript=True,
+    )
 
 
 def section(title, text, anchor=""):
