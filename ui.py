@@ -298,10 +298,32 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 </style>
 """
 
+ROAST_CSS = """
+<style>
+[class*="st-key-rcard_"] {
+  position: relative; padding: 5px; gap: 0 !important; border-radius: 22px;
+  background: #FFFFFF; box-shadow: 0 8px 22px rgba(60, 35, 15, .16);
+}
+.rc-photo {
+  height: 200px; border-radius: 18px;
+  background-size: cover; background-position: center; background-color: #6F4E37;
+}
+[class*="st-key-roast_"] { position: absolute; right: 14px; bottom: 14px; width: auto !important; z-index: 2; }
+[class*="st-key-roast_"] button {
+  min-height: 0; height: 34px; padding: 0 14px; border-radius: 999px;
+  background: rgba(40, 25, 15, .38); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, .45);
+}
+[class*="st-key-roast_"] button:hover { background: rgba(40, 25, 15, .55); border-color: rgba(255, 255, 255, .75); }
+[class*="st-key-roast_"] button p { color: #FFFFFF; font-size: .85rem; font-weight: 600; }
+[class*="st-key-roast_"] [data-testid="stIconMaterial"] { color: #FFFFFF; font-size: 1.1rem; }
+</style>
+"""
+
 
 def inject_css():
-    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)).replace("__DASH__", img(BEANS, 1600)),
-                unsafe_allow_html=True)
+    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)), unsafe_allow_html=True)
+    st.markdown(ROAST_CSS, unsafe_allow_html=True)
 
 def go(page):
     st.session_state.page = page
