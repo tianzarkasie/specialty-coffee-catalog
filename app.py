@@ -370,15 +370,13 @@ def card(c, prefix):
             + taste_block(c),
             unsafe_allow_html=True,
         )
-        a, b, d = st.columns(3)
-        if a.button("Detail", key=f"{prefix}_d_{cid}"):
-            show_detail(cid)
+        b, d = st.columns(2)
         b.button("Tersimpan" if cid in st.session_state.wishlist else "Simpan",
-                 key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,))
+                 key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,), width="stretch")
         d.button("Dipilih" if cid in st.session_state.compare_ids else "Banding",
-                 key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,))
-        with st.expander("Show more"):
-            st.write(esc(c["desc_3"]))
+                 key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,), width="stretch")
+        if st.button("Detail", key=f"{prefix}_d_{cid}", width="stretch"):
+            show_detail(cid)
 
 def grid(items, prefix):
     for i in range(0, len(items), 3):
