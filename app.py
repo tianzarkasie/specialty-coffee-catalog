@@ -17,6 +17,16 @@ from algorithms import (
     merge_sort,
 )
 
+# Paksa tema terang dari kode, agar tetap terbaca walau browser memakai mode gelap
+# dan walau .streamlit/config.toml tidak ikut ter-upload.
+try:
+    for _opt, _val in {"theme.base": "light", "theme.primaryColor": "#C4773B",
+                       "theme.backgroundColor": "#F8F2EA", "theme.secondaryBackgroundColor": "#EFE4D6",
+                       "theme.textColor": "#2A1810"}.items():
+        st._config.set_option(_opt, _val)
+except Exception:  # versi Streamlit lain: andalkan .streamlit/config.toml
+    pass
+
 st.set_page_config(page_title="Koffee Craft", page_icon="☕", layout="wide")
 
 DATA_PATH = "data/processed/coffees_clean_full.csv"
@@ -29,15 +39,75 @@ SORTS = {
     "Harga termahal": ("100g_USD", True),
     "Nama A - Z": ("name", False),
     "Review terbaru": ("review_year", True),
+    "Paling asam": ("asam", True),
+    "Paling pahit": ("pahit", True),
+    "Paling manis": ("manis", True),
 }
 PAGES = ["Beranda", "Cari Kopi", "Katalog", "Jelajah", "Rak Saya", "Bandingkan"]
 PER_PAGE = 12
 
 
+# ============================ PROFIL RASA ============================
+TASTES = {"asam": "Asam", "pahit": "Pahit", "manis": "Manis"}
+LEVELS = {1: "Sangat rendah", 2: "Rendah", 3: "Sedang", 4: "Tinggi", 5: "Sangat tinggi"}
+
+# Bobot kata kunci pada catatan rasa (desc_1) dan tag rasa
+ACID_WORDS = {"tart": 1, "bright": 1, "juicy": 1, "citrus": 1, "lemon": 1, "crisp": 0.5,
+              "tangy": 1, "winy": 1, "lively": 1, "high-toned": 1}
+ACID_TAGS = {"Citrus": 1, "Berry": 0.5, "Apple": 0.5, "Cherry": 0.5, "Bergamot": 0.5,
+             "Peach": 0.5, "Tropical": 0.5, "Stone Fruit": 0.5}
+BITTER_WORDS = {"bittersweet": 1, "bitter": 1.5, "smoky": 1, "roasty": 1, "char": 1,
+                "pungent": 1, "dark chocolate": 1, "cocoa nib": 1, "scorched": 1.5}
+BITTER_TAGS = {"Cocoa": 0.5, "Spice": 0.3}
+SWEET_WORDS = {"sweet": 1, "richly sweet": 1, "deeply sweet": 1, "intensely sweet": 1,
+               "syrupy": 1, "honey": 1, "caramel": 1, "molasses": 1, "brown sugar": 1,
+               "toffee": 1, "candied": 0.5, "maple": 1, "vanilla": 0.5, "ripe": 0.5}
+SWEET_TAGS = {"Honey": 1, "Caramel": 1, "Vanilla": 1, "Chocolate": 0.5, "Tropical": 0.3,
+              "Peach": 0.3, "Stone Fruit": 0.3}
+ROAST_ACID = {"Light": 2, "Medium-Light": 1.5, "Medium": 0.5, "Medium-Dark": 0, "Dark": -1}
+ROAST_BITTER = {"Light": 0, "Medium-Light": 0.5, "Medium": 1.5, "Medium-Dark": 3, "Dark": 4}
+
+
+def _keyword_score(text, tags, words, tag_weights):
+    text = str(text).lower()
+    score = sum(w for k, w in words.items() if k in text)
+    return score + sum(tag_weights.get(t.strip(), 0) for t in str(tags).split(","))
+
+
+def add_taste_profile(df):
+    """
+    Skor 1-5 untuk asam, pahit, dan manis.
+    - Asam: skor acid juri (jika dinilai) + tingkat sangrai + kata kunci.
+    - Pahit & manis: tidak ada di data asli, diestimasi dari sangrai, Agtron, dan kata kunci.
+    Skor mentah lalu diubah ke 1-5 berdasarkan peringkat (persentil) di seluruh koleksi.
+    """
+    df = df.copy()
+    acid = df["acid"].where(df["acid"] > 0)
+    agtron = df["agtron_ground"].where(df["agtron_ground"].between(30, 110))
+    raw = pd.DataFrame(index=df.index)
+    raw["asam"] = ((acid - 7) * 2).fillna(0) + df["roast"].map(ROAST_ACID) + [
+        _keyword_score(t, g, ACID_WORDS, ACID_TAGS) for t, g in zip(df["desc_1"], df["flavor_tags"])]
+    raw["pahit"] = df["roast"].map(ROAST_BITTER) + ((80 - agtron) / 10).fillna(0) + [
+        _keyword_score(t, g, BITTER_WORDS, BITTER_TAGS) for t, g in zip(df["desc_1"], df["flavor_tags"])]
+    raw["manis"] = [_keyword_score(t, g, SWEET_WORDS, SWEET_TAGS)
+                    for t, g in zip(df["desc_1"], df["flavor_tags"])]
+    for key in TASTES:
+        df[key] = (raw[key].rank(pct=True) * 5).apply(math.ceil).clip(1, 5).astype(int)
+    return df
+
+
+def dots(value):
+    return "●" * int(value) + "○" * (5 - int(value))
+
+
+def taste_line(c):
+    return "   ".join(f"{label} {dots(c[key])}" for key, label in TASTES.items())
+
+
 # ============================ DATA ============================
 @st.cache_data
 def load_data():
-    df = pd.read_csv(DATA_PATH)
+    df = add_taste_profile(pd.read_csv(DATA_PATH))
     return df, df.to_dict(orient="records")
 
 
@@ -72,7 +142,8 @@ FILTER_DEFAULTS = {
     "f_brew": [],
     "f_country": [],
     "f_tags": [],
-    "f_origin": "",
+    "f_like": [],
+    "f_avoid": [],
     "f_rating": (R_MIN, R_MAX),
     "f_year": (Y_MIN, Y_MAX),
     "f_pmin": P_MIN,
@@ -235,6 +306,9 @@ def show_detail(cid):
         st.write(f"**Cocok dengan susu:** {'Ya' if c['is_milk_friendly'] else 'Tidak'}")
         st.write(f"**Rekomendasi seduh:** {c['brew_method']}")
         st.write(f"**Rasa:** {esc(c['flavor_tags'])}")
+        for key, label in TASTES.items():
+            st.write(f"**{label}:** {dots(c[key])} {LEVELS[c[key]].lower()}")
+        st.caption("Asam dari skor juri; pahit dan manis estimasi dari sangrai, Agtron, dan catatan rasa.")
         st.write(f"**Agtron (biji / bubuk):** {agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}")
 
     st.write(f"**Ringkasan:** {esc(c['desc_3'])}")
@@ -267,6 +341,7 @@ def card(c, prefix):
         st.caption(esc(f"{c['roaster']} | {c['origin_2']}"))
         st.write(f"Rating {c['rating']} | {money(c['100g_USD'])} / 100g")
         st.caption(esc(f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"))
+        st.markdown(f"<div class='taste'>{taste_line(c)}</div>", unsafe_allow_html=True)
         st.write(esc(c["desc_3"]))
         a, b, d = st.columns(3)
         if a.button("Detail", key=f"{prefix}_d_{cid}"):
@@ -306,6 +381,13 @@ ROAST_NOTES = {
 def open_roast(roast):
     reset_filters()
     st.session_state.f_roast = [roast]
+    ui.go("Katalog")
+
+
+def open_taste(label):
+    reset_filters()
+    st.session_state.f_like = [label]
+    st.session_state.f_sort = f"Paling {label.lower()}"
     ui.go("Katalog")
 
 
@@ -350,6 +432,18 @@ def page_home():
             total = int((df["roast"] == roast).sum())
             st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
 
+    ui.section("Pilih selera", "Langsung tampilkan kopi yang rasa ini paling menonjol.")
+    for col, (key, label, text) in zip(st.columns(3), [
+        ("asam", "Asam", "Segar dan cerah, seperti buah dan citrus."),
+        ("pahit", "Pahit", "Tegas dan pekat, seperti cokelat hitam."),
+        ("manis", "Manis", "Lembut, seperti madu dan karamel."),
+    ]):
+        with col, st.container(border=True, key=f"feat_taste_{key}"):
+            st.markdown(f"<div class='feat-title'>Suka {label.lower()}</div><div class='taste-text'>{text}</div>",
+                        unsafe_allow_html=True)
+            st.button(f"Kopi paling {label.lower()} ({int((df[key] >= 4).sum())})", key=f"taste_{key}",
+                      on_click=open_taste, args=(label,))
+
     ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
     dashboard()
 
@@ -389,6 +483,9 @@ def dashboard():
             st.write(f"**{title}**")
             st.dataframe(table)
         st.caption("Sel kosong berarti atribut tersebut tidak dinilai.")
+        st.write("**Rata-rata skor asam, pahit, manis per tingkat sangrai (1 sampai 5)**")
+        st.dataframe(df.groupby("roast")[list(TASTES)].mean().reindex(ROAST_ORDER).round(2)
+                     .rename(columns=TASTES))
 
     ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
     top, meta = merge_sort(records, key="rating", descending=True)
@@ -427,7 +524,7 @@ def page_search():
 
 def page_catalog():
     ui.banner("Katalog", "Saring seluruh koleksi sesuai selera dan anggaran.", ui.TOOLS,
-              ["Isi filter yang kamu perlukan, sisanya biarkan kosong.",
+              ["Isi filter yang kamu perlukan, termasuk selera asam, pahit, atau manis.",
                "Pilih urutan: rating, harga, nama, atau tahun.",
                "Tekan Reset filter untuk mulai dari awal."])
     s = st.session_state
@@ -439,8 +536,14 @@ def page_catalog():
         c.multiselect("Negara roaster", COUNTRIES, key="f_country")
         a, b, c = st.columns(3)
         a.multiselect("Rasa (harus punya semua)", ALL_TAGS, key="f_tags")
-        b.text_input("Asal biji mengandung", key="f_origin", max_chars=40, placeholder="contoh: Kenya")
+        b.multiselect("Suka rasa (skor 4-5)", list(TASTES.values()), key="f_like",
+                      help="Hanya kopi yang rasa ini tinggi.")
         c.radio("Jenis sajian", SERVING, key="f_serving")
+        a, b = st.columns([1, 2])
+        a.multiselect("Hindari rasa (skor 1-2)", list(TASTES.values()), key="f_avoid",
+                      help="Hanya kopi yang rasa ini rendah.")
+        b.caption("Skor rasa 1 sampai 5 dibandingkan dengan seluruh koleksi. Asam berasal dari skor juri, "
+                  "pahit dan manis adalah estimasi dari tingkat sangrai, Agtron, dan catatan rasa.")
         a, b = st.columns(2)
         a.slider(f"Rating ({R_MIN} sampai {R_MAX})", R_MIN, R_MAX, key="f_rating")
         b.slider(f"Tahun review ({Y_MIN} sampai {Y_MAX})", Y_MIN, Y_MAX, key="f_year")
@@ -455,7 +558,10 @@ def page_catalog():
         st.button("Reset filter", on_click=reset_filters)
 
     candidates, meta_bst = BST.range_query(*s.f_rating)
-    origin = s.f_origin.strip().lower()
+    label_key = {v: k for k, v in TASTES.items()}
+    clash = set(s.f_like) & set(s.f_avoid)
+    if clash:
+        st.warning(f"{', '.join(sorted(clash))} dipilih di Suka dan Hindari sekaligus. Hapus salah satunya.")
     without_price = [
         x for x in candidates
         if (not s.f_roast or x["roast"] in s.f_roast)
@@ -463,11 +569,15 @@ def page_catalog():
         and (not s.f_brew or x["brew_method"] in s.f_brew)
         and (not s.f_country or x["loc_country"] in s.f_country)
         and set(s.f_tags) <= set(split_tags(x["flavor_tags"]))
-        and (not origin or origin in f"{x['origin_1']} {x['origin_2']}".lower())
+        and all(x[label_key[t]] >= 4 for t in s.f_like)
+        and all(x[label_key[t]] <= 2 for t in s.f_avoid)
         and s.f_year[0] <= x["review_year"] <= s.f_year[1]
     ]
     filtered = [x for x in without_price if s.f_pmin <= x["100g_USD"] <= s.f_pmax]
     key, descending = SORTS[s.f_sort]
+    if key in TASTES:
+        # skor rasa banyak yang sama, jadi urutkan rating dulu (Merge Sort stabil)
+        filtered, _ = merge_sort(filtered, key="rating", descending=True)
     items, meta_sort = merge_sort(filtered, key=key, descending=descending)
     inspector(f"BST range {meta_bst['range']}: {meta_bst['nodes_visited']}/{meta_bst['total_nodes']} node, "
               f"{meta_bst['time_ms']} ms. Merge Sort: {meta_sort['total_items']:,} data, {meta_sort['time_ms']} ms")
@@ -574,11 +684,12 @@ def page_compare():
     def column(c):
         return [c["name"], c["roaster"], c["roast"], c["serving_type"], c["brew_method"],
                 f"{c['origin_1']}, {c['origin_2']}", str(c["rating"]), f"${c['100g_USD']:.2f}",
-                f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}", c["flavor_tags"]]
+                f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}", c["flavor_tags"],
+                *[f"{c[k]}/5 ({LEVELS[c[k]].lower()})" for k in TASTES]]
 
     st.dataframe(pd.DataFrame({
         "Atribut": ["Nama", "Roaster", "Roast", "Sajian", "Seduh", "Asal", "Rating",
-                    "Harga / 100g", "Agtron", "Rasa"],
+                    "Harga / 100g", "Agtron", "Rasa", *TASTES.values()],
         "Kopi 1": column(c1),
         "Kopi 2": column(c2),
     }), hide_index=True)
