@@ -832,13 +832,7 @@ ui.scroll_top_on_change()
     "Bandingkan": page_compare,
 }[st.session_state.page]()
 
-st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
-            unsafe_allow_html=True)
-st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
-reopen = st.session_state.pop("reopen", None)
-if reopen is not None:
-    show_detail(reopen)
 
 st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
             unsafe_allow_html=True)
