@@ -367,19 +367,19 @@ def show_detail(cid):
 
     saved = cid in st.session_state.wishlist
     compared = cid in st.session_state.compare_ids
-    col_save, col_cmp = st.columns([1, 9])
     # st.rerun menutup dialog, jadi ditandai agar dibuka kembali
-    if col_save.button("Hapus dari Rak" if saved else "Simpan ke Rak",
-                       key="dlg_save_on" if saved else "dlg_save_off",
-                       icon=":material/bookmark:",
-                       help="Hapus dari Rak" if saved else "Simpan ke Rak",
-                       on_click=toggle_wishlist, args=(cid,), width="stretch"):
-        st.session_state.reopen = cid
-        st.rerun()
-    if col_cmp.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
-                      on_click=toggle_compare, args=(cid,), width="stretch"):
-        st.session_state.reopen = cid
-        st.rerun()
+    with st.container(horizontal=True, vertical_alignment="center"):
+        if st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
+                     key="dlg_save_on" if saved else "dlg_save_off",
+                     icon=":material/bookmark:",
+                     help="Hapus dari Rak" if saved else "Simpan ke Rak",
+                     on_click=toggle_wishlist, args=(cid,), width="content"):
+            st.session_state.reopen = cid
+            st.rerun()
+        if st.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
+                     on_click=toggle_compare, args=(cid,), width="stretch"):
+            st.session_state.reopen = cid
+            st.rerun()
                     
 def card(c, prefix):
     cid = int(c["coffee_id"])
