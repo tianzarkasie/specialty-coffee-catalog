@@ -93,36 +93,38 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 .taste { font-size: .82rem; color: #8A5A34; letter-spacing: .5px; margin: 2px 0 8px; }
 .taste-text { color: #6E5949; font-size: .9rem; margin-bottom: 8px; }
 .feat-text { color: #6E5949; font-size: .88rem; min-height: 88px; }
-/* Isi kartu: tinggi teks dibuat seragam supaya semua kartu sama panjang */
+
+/* Isi kartu */
 .card-name {
-  font-weight: 700; color: #2A1810; line-height: 1.35; margin-top: 6px;
-  min-height: 2.7em;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.card-meta {
-  color: #7A6453; font-size: .85rem; margin: 2px 0 6px;
+  font-weight: 700; color: #2A1810; margin-top: 6px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.card-rating { color: #2A1810; font-size: .95rem; margin-bottom: 6px; }
-.card-tags {
-  color: #7A6453; font-size: .82rem; line-height: 1.4;
-  min-height: 4.2em;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+.card-meta {
+  color: #7A6453; font-size: .85rem; margin: 3px 0 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.card-meta::before {
+  content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 
-/* Rating asam / pahit / manis, gaya angka + bintang */
-.taste-row { display: flex; margin: 10px 0 8px; }
-.taste-item { flex: 1; text-align: center; padding: 2px 6px; }
-.taste-item + .taste-item { border-left: 1px solid #E9DCCB; }
-.taste-num { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 800; color: #2A1810; line-height: 1.1; }
-.taste-stars { font-size: 1rem; letter-spacing: 2px; margin: 2px 0; }
-.taste-stars .on  { color: #C4773B; }
-.taste-stars .off { color: #E9DCCB; }
-.taste-label { font-size: .75rem; color: #7A6453; }
+/* Tiga kolom tengah: Asal biji | Rasa | Rating */
+.stat-row { display: flex; margin: 10px 0 8px; }
+.stat-item { flex: 1; text-align: center; padding: 2px 6px; min-width: 0; }
+.stat-item + .stat-item { border-left: 1px solid #E9DCCB; }
+.stat-val {
+  font-family: 'Playfair Display', serif; font-weight: 800; color: #2A1810;
+  font-size: 1.05rem; line-height: 1.25; height: 2.6em; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+}
+.stat-label { font-size: .75rem; color: #7A6453; margin-top: 2px; }
 
-/* Tombol "Show more" (expander deskripsi) */
-[class*="st-key-card_"] [data-testid="stExpander"] { border: none; }
-[class*="st-key-card_"] [data-testid="stExpander"] summary { color: #C4773B; font-weight: 600; padding-left: 0; }
+/* Bar asam / pahit / manis */
+.tb-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+.tb-label { width: 44px; font-size: .8rem; font-weight: 600; color: #2A1810; }
+.tb-track { flex: 1; height: 8px; border-radius: 999px; background: #F1E7DA; overflow: hidden; }
+.tb-fill { height: 100%; border-radius: 999px; background: #C4773B; }
+.tb-pct { width: 38px; text-align: right; font-size: .78rem; color: #7A6453; }
 
 /* Kartu satu baris ikut sama tinggi, juga saat salah satu "Show more" dibuka */
 [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) { align-items: stretch; }
