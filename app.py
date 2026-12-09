@@ -18,7 +18,7 @@ from algorithms import (
     merge_sort,
 )
 
-from theme import show, inject_dashboard_css, ROAST_COLORS, CARAMEL, DARK_BROWN
+from theme import show, inject_dashboard_css, ROAST_COLORS_DARK, ACCENT, CREAM, DARK_BG
 
 # Paksa tema terang dari kode, agar tetap terbaca walau browser memakai mode gelap
 # dan walau .streamlit/config.toml tidak ikut ter-upload.
@@ -495,8 +495,16 @@ def page_home():
             st.button(f"Kopi paling {label.lower()} ({int((df[key] >= 4).sum())})", key=f"taste_{key}",
                       on_click=open_taste, args=(label,))
 
-    ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
-    dashboard()
+    top_picks()
+    with st.container(key="dash"):
+        ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
+        dashboard()
+
+def top_picks():
+    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
+    top, meta = merge_sort(records, key="rating", descending=True)
+    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
+    grid(top[:3], "top")
 
 
 def dashboard():
@@ -517,15 +525,16 @@ def dashboard():
         roast.columns = ["Roast", "Jumlah"]
 
         fig = px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast",
-                     color="Roast", color_discrete_map=ROAST_COLORS)
+                     color="Roast", color_discrete_map=ROAST_COLORS_DARK)
         fig.update_layout(showlegend=False)
-        fig.update_traces(textposition="outside")
+        fig.update_traces(textposition="outside", cliponaxis=False)
         with left:
             show(fig)
 
         fig = px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian",
-                     color_discrete_sequence=[CARAMEL, DARK_BROWN, "#E3B58A"])
-        fig.update_traces(marker=dict(line=dict(color="#FFFDFA", width=2)))
+                     color_discrete_sequence=[ACCENT, CREAM, "#9A5A32"])
+        fig.update_traces(marker=dict(line=dict(color=DARK_BG, width=2)),
+                          textfont=dict(color="#2A1810"))
         with right:
             show(fig)
 
@@ -533,20 +542,20 @@ def dashboard():
         left, right = st.columns(2)
 
         fig = px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun")
-        fig.update_traces(line=dict(color=CARAMEL, width=3), marker=dict(color=CARAMEL, size=8))
+        fig.update_traces(line=dict(color=ACCENT, width=3), marker=dict(color=ACCENT, size=8))
         with left:
             show(fig)
 
         fig = px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun")
-        fig.update_traces(marker_color=DARK_BROWN)
+        fig.update_traces(marker_color=ACCENT)
         with right:
             show(fig)
 
     with t2:
         fig = px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
-                         color_discrete_map=ROAST_COLORS, category_orders={"roast": ROAST_ORDER},
+                         color_discrete_map=ROAST_COLORS_DARK, category_orders={"roast": ROAST_ORDER},
                          hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating")
-        fig.update_traces(marker=dict(size=7, opacity=0.75))
+        fig.update_traces(marker=dict(size=7, opacity=0.8))
         show(fig, height=420)
         corr = df[["100g_USD", "rating", "aroma", "body", "flavor", "aftertaste"]].corr()["100g_USD"].drop("100g_USD")
         st.write("Korelasi harga dengan skor (0 = tidak berhubungan, 1 = sangat searah):")
@@ -564,11 +573,6 @@ def dashboard():
         st.write("**Rata-rata skor asam, pahit, manis per tingkat sangrai (1 sampai 5)**")
         st.dataframe(df.groupby("roast")[list(TASTES)].mean().reindex(ROAST_ORDER).round(2)
                      .rename(columns=TASTES))
-
-    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
-    top, meta = merge_sort(records, key="rating", descending=True)
-    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
-    grid(top[:3], "top")
     
 def page_search():
     ui.banner("Cari Kopi", "Pencarian yang memaafkan salah ketik.", ui.CUP,
