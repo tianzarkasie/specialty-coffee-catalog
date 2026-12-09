@@ -320,10 +320,66 @@ ROAST_CSS = """
 </style>
 """
 
+EXTRA_CSS = """
+<style>
+/* Bookmark di kartu */
+[class*="st-key-bm_"] { width: auto !important; flex: 0 0 auto; }
+[class*="st-key-bm_"] button {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
+  display: flex; align-items: center; justify-content: center;
+}
+[class*="st-key-bm_"] button:hover,
+[class*="st-key-bm_"] button:focus,
+[class*="st-key-bm_"] button:active { background: transparent; box-shadow: none; }
+[class*="st-key-bm_"] [data-testid="stMarkdownContainer"],
+[class*="st-key-bm_"] [data-testid="stIconMaterial"] { display: none; }
+[class*="st-key-bm_"] button::before {
+  content: ""; display: block; flex: 0 0 auto;
+  width: 26px; min-width: 26px; height: 34px; min-height: 34px;
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+}
+[class*="st-key-bm_off_"] button::before {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='1'/%3E%3C/svg%3E");
+}
+[class*="st-key-bm_on_"] button::before {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
+}
+
+/* Notifikasi kanan atas */
+.st-key-notice {
+  position: fixed; top: 84px; right: 20px; z-index: 1000010;
+  width: min(420px, calc(100vw - 24px)) !important;
+  padding: 14px 16px; border-radius: 20px; gap: 12px !important;
+  background: #F3E4D1; border: 1px solid #E6D2B8; box-shadow: 0 14px 34px rgba(60, 35, 15, .22);
+  animation: nt-in .25s ease-out;
+}
+@keyframes nt-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.st-key-notice > *:first-child { flex: 1 1 auto; }
+.nt-wrap { display: flex; align-items: center; gap: 14px; }
+.nt-icon {
+  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px;
+  background: #FBF3E8; color: #C4773B; font-size: 1.4rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.nt-title { font-weight: 700; color: #2A1810; font-size: 1rem; }
+.nt-sub { color: #6E5949; font-size: .88rem; margin-top: 2px; }
+.st-key-notice_close { margin-left: auto; width: auto !important; flex: 0 0 auto; }
+.st-key-notice_close button {
+  width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 10px;
+  background: rgba(196, 119, 59, .2); color: #2A1810;
+}
+.st-key-notice_close button:hover { background: rgba(196, 119, 59, .35); }
+.st-key-notice_close [data-testid="stMarkdownContainer"] { display: none; }
+.st-key-notice_close [data-testid="stIconMaterial"] { color: #2A1810; font-size: 1.2rem; }
+</style>
+"""
 
 def inject_css():
     st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)), unsafe_allow_html=True)
     st.markdown(ROAST_CSS, unsafe_allow_html=True)
+    st.markdown(EXTRA_CSS, unsafe_allow_html=True)
+
 
 def go(page):
     st.session_state.page = page
