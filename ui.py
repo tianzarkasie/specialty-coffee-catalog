@@ -138,11 +138,15 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 .d-summary { font-size: 1.05rem; line-height: 1.65; color: #4A372A; margin-bottom: 20px; }
 
 /* Tabel spesifikasi */
-.spec-head {
-  display: flex; justify-content: space-between;
-  font-size: .8rem; font-weight: 700; letter-spacing: 1.5px; color: #2A1810;
-  padding-bottom: 10px; border-bottom: 1px solid #2A1810;
+.spec { border-top: 1px solid #2A1810; }
+.spec-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
+  padding: 14px 0; border-bottom: 1px solid #E1D3C0; font-size: 1.05rem;
 }
+.spec-row .k { color: #7A6453; }
+.spec-row .v { color: #2A1810; font-weight: 600; text-align: right; }
+.dots { color: #C4773B; letter-spacing: 2px; margin-right: 8px; }
+
 .spec-row {
   display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
   padding: 14px 0; border-bottom: 1px solid #E1D3C0; font-size: 1.05rem;
@@ -155,7 +159,7 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
   color: #7A6453; font-size: .85rem; margin: 3px 0 4px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.card-meta::before {
+.card-meta::before, .pin::before {
   content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
   background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
