@@ -124,6 +124,39 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 .star-rate .on  { color: #C4773B; }
 .star-rate .off { color: #E9DCCB; }
 
+/* Bar asam / pahit / manis */
+.taste-bars { margin-bottom: 26px; }
+.tb-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
+.tb-label { width: 44px; flex-shrink: 0; font-size: .8rem; font-weight: 600; color: #2A1810; }
+.tb-track { flex: 1; height: 8px; border-radius: 999px; background: #F1E7DA; overflow: hidden; }
+.tb-fill { height: 100%; border-radius: 999px; background: #C4773B; }
+.tb-pct { width: 38px; flex-shrink: 0; text-align: right; font-size: .78rem; color: #7A6453; }
+
+.card-meta {
+  color: #7A6453; font-size: .85rem; margin: 3px 0 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.card-meta::before {
+  content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+/* Tiga kolom tengah: Asal biji | Rating | Rasa */
+.stat-row { display: flex; margin: 16px 0 26px; }
+.stat-item { flex: 1; text-align: center; padding: 2px 6px; min-width: 0; }
+.stat-item + .stat-item { border-left: 1px solid #E9DCCB; }
+.stat-val {
+  font-family: 'Playfair Display', serif; font-weight: 800; color: #2A1810;
+  font-size: 1.05rem; line-height: 1.25; height: 2.8em; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+}
+.stat-label { font-size: .75rem; color: #7A6453; margin-top: 4px; }
+
+/* Bintang rating: 5 bintang, yang terisi sesuai rating */
+.star-rate { font-size: .95rem; letter-spacing: 2px; line-height: 1; margin-bottom: 3px; }
+.star-rate .on  { color: #C4773B; }
+.star-rate .off { color: #E9DCCB; }
+
 
 /* Kartu satu baris ikut sama tinggi, juga saat salah satu "Show more" dibuka */
 [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) { align-items: stretch; }
