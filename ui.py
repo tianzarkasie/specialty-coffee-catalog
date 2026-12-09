@@ -352,6 +352,30 @@ EXTRA_CSS = """
   background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
 }
 
+/* Bookmark di dialog detail */
+[class*="st-key-dlgbm_"] { width: auto !important; flex: 0 0 auto; }
+[class*="st-key-dlgbm_"] button {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
+  display: flex; align-items: center; justify-content: center;
+}
+[class*="st-key-dlgbm_"] button:hover,
+[class*="st-key-dlgbm_"] button:focus,
+[class*="st-key-dlgbm_"] button:active { background: transparent; box-shadow: none; }
+[class*="st-key-dlgbm_"] [data-testid="stMarkdownContainer"],
+[class*="st-key-dlgbm_"] [data-testid="stIconMaterial"] { display: none; }
+[class*="st-key-dlgbm_"] button::before {
+  content: ""; display: block; flex: 0 0 auto;
+  width: 30px; min-width: 30px; height: 42px; min-height: 42px;
+  background-repeat: no-repeat; background-position: center; background-size: contain;
+}
+.st-key-dlgbm_off button::before {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='0.8'/%3E%3C/svg%3E");
+}
+.st-key-dlgbm_on button::before {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
+}
+
 /* Notifikasi kanan atas */
 .st-key-notice {
   position: fixed; top: 84px; right: 20px; z-index: 1000010;
@@ -382,7 +406,8 @@ EXTRA_CSS = """
 """
 
 def inject_css():
-    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)), unsafe_allow_html=True)
+    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)).replace("__DASH__", img(BEANS, 1600)),
+                unsafe_allow_html=True)
     st.markdown(ROAST_CSS, unsafe_allow_html=True)
     st.markdown(EXTRA_CSS, unsafe_allow_html=True)
 
