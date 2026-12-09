@@ -320,31 +320,47 @@ def radar_axes(coffees):
 
 
 @st.dialog("Detail Kopi", width="large")
+@st.dialog("Detail Kopi", width="large")
 def show_detail(cid):
     c = BY_ID[cid]
-    st.subheader(esc(c["name"]))
-    st.caption(esc(f"{c['roaster']} | {c['location']}, {c['loc_country']} | {c['review_date']}"))
+    place = str(c["location"])
+    if not place.endswith(str(c["loc_country"])):  # hindari "Taiwan, Taiwan"
+        place = f"{place}, {c['loc_country']}"
+    st.markdown(
+        f"<div class='d-name'>{h(c['name'])}</div>"
+        f"<div class='d-meta pin'>{h(c['roaster'])} · {h(place)} · {h(c['review_date'])}</div>",
+        unsafe_allow_html=True,
+    )
     a, b, d = st.columns(3)
     a.metric("Rating", f"{c['rating']}/100")
     b.metric("Harga / 100g", f"${c['100g_USD']:.2f}")
     d.metric("Roast", c["roast"])
 
-    left, right = st.columns(2)
+    rows = [
+        ("Asal biji", f"{h(c['origin_1'])}, {h(c['origin_2'])}"),
+        ("Sajian", h(c["serving_type"])),
+        ("Cocok dengan susu", "Ya" if c["is_milk_friendly"] else "Tidak"),
+        ("Rekomendasi seduh", h(c["brew_method"])),
+        ("Rasa", h(c["flavor_tags"])),
+    ]
+    rows += [(label, f"<span class='dots'>{dots(c[key])}</span>{LEVELS[c[key]]}")
+             for key, label in TASTES.items()]
+    rows.append(("Agtron (biji / bubuk)", f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}"))
+    table = (
+        "<div class='spec'>"
+        + "".join(f"<div class='spec-row'><span class='k'>{k}</span><span class='v'>{v}</span></div>"
+                  for k, v in rows)
+        + "</div>"
+    )
+
+    left, right = st.columns([5, 6])
     with left:
         ui.photo(ui.coffee_image(c["roast"], cid))
         st.plotly_chart(radar([c], radar_axes([c])))
     with right:
-        st.write(f"**Asal biji:** {esc(c['origin_1'])}, {esc(c['origin_2'])}")
-        st.write(f"**Sajian:** {c['serving_type']}")
-        st.write(f"**Cocok dengan susu:** {'Ya' if c['is_milk_friendly'] else 'Tidak'}")
-        st.write(f"**Rekomendasi seduh:** {c['brew_method']}")
-        st.write(f"**Rasa:** {esc(c['flavor_tags'])}")
-        for key, label in TASTES.items():
-            st.write(f"**{label}:** {dots(c[key])} {LEVELS[c[key]].lower()}")
+        st.markdown(f"<div class='d-summary'>{h(c['desc_3'])}</div>" + table, unsafe_allow_html=True)
         st.caption("Asam dari skor juri; pahit dan manis estimasi dari sangrai, Agtron, dan catatan rasa.")
-        st.write(f"**Agtron (biji / bubuk):** {agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}")
 
-    st.write(f"**Ringkasan:** {esc(c['desc_3'])}")
     with st.expander("Catatan rasa", expanded=True):
         st.write(esc(c["desc_1"]))
     with st.expander("Cerita kebun dan roaster"):
@@ -362,8 +378,7 @@ def show_detail(cid):
                 on_click=toggle_compare, args=(cid,)):
         st.session_state.reopen = cid
         st.rerun()
-
-
+                    
 def card(c, prefix):
     cid = int(c["coffee_id"])
     where = f"{c['roaster']}, {c['loc_country']}"
