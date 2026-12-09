@@ -416,6 +416,11 @@ def card(c, prefix):
     compared = cid in st.session_state.compare_ids
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
+        # bookmark melayang di pojok kanan atas, tepat di bawah foto (posisinya diatur CSS)
+        st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
+                  key=f"bm_{'on' if saved else 'off'}_{prefix}_{cid}",
+                  help="Hapus dari Rak" if saved else "Simpan ke Rak",
+                  on_click=toggle_wishlist, args=(cid,), width="content")
         if "match_score" in c:
             st.caption(f"{c['match_score']}% cocok")
         st.markdown(
@@ -425,13 +430,8 @@ def card(c, prefix):
             + taste_bars(c),
             unsafe_allow_html=True,
         )
-        with st.container(horizontal=True, vertical_alignment="center"):
-            st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
-                      key=f"bm_{'on' if saved else 'off'}_{prefix}_{cid}",
-                      help="Hapus dari Rak" if saved else "Simpan ke Rak",
-                      on_click=toggle_wishlist, args=(cid,), width="content")
-            st.button("Dipilih" if compared else "Banding", key=f"{prefix}_c_{cid}",
-                      on_click=toggle_compare, args=(cid,), width="stretch")
+        st.button("Dipilih" if compared else "Banding", key=f"{prefix}_c_{cid}",
+                  on_click=toggle_compare, args=(cid,), width="stretch")
         if st.button("Detail", key=f"{prefix}_d_{cid}", width="stretch"):
             show_detail(cid)
             
