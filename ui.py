@@ -140,10 +140,10 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 }
 .d-meta { color: #7A6453; font-size: 1rem; margin-bottom: 16px; }
 div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
-.d-summary { font-size: 1.05rem; line-height: 1.65; color: #4A372A; margin-bottom: 20px; }
+.d-summary { font-size: 1.2rem; line-height: 1.65; color: #4A372A; margin-bottom: 22px; }
 
 /* Tabel spesifikasi */
-.spec { border-top: 1px solid #2A1810; }
+.spec { border-top: 1px solid #2A1810; margin-bottom: 28px; }
 .spec-row {
   display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
   padding: 14px 0; border-bottom: 1px solid #E1D3C0; font-size: 1.05rem;
@@ -168,6 +168,24 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
   content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
   background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
+
+/* Tombol bookmark di atas foto (dialog detail) */
+div[role="dialog"] [data-testid="stColumn"]:has([class*="st-key-dlg_save_"]) { position: relative; }
+[class*="st-key-dlg_save_"] { position: absolute; top: 12px; right: 12px; z-index: 5; width: auto !important; }
+[class*="st-key-dlg_save_"] button {
+  width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 999px;
+  backdrop-filter: blur(4px);
+}
+[class*="st-key-dlg_save_"] [data-testid="stMarkdownContainer"] { display: none; }
+[class*="st-key-dlg_save_"] [data-testid="stIconMaterial"] { font-size: 1.6rem; color: inherit; }
+
+/* Belum disimpan: putih agak transparan */
+.st-key-dlg_save_off button { background: rgba(36, 20, 12, .35); color: rgba(255, 255, 255, .8); }
+.st-key-dlg_save_off button:hover { background: rgba(36, 20, 12, .5); color: #fff; }
+
+/* Sudah disimpan: cokelat */
+.st-key-dlg_save_on button { background: rgba(255, 255, 255, .92); color: #8B5A3C; }
+.st-key-dlg_save_on button:hover { background: #fff; color: #6E4228; }
 
 /* Tiga kolom tengah: Asal biji | Rating | Rasa */
 .stat-row { display: flex; margin: 16px 0 26px; }
