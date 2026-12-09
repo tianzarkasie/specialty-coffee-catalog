@@ -265,6 +265,27 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 .st-key-dash .stTabs [data-baseweb="tab-border"] { background-color: rgba(246,231,210,.2); }
 .st-key-dash [data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
 
+/* Pilih tingkat sangrai: kartu foto dengan bingkai putih, satu baris */
+[class*="st-key-rcard_"] {
+  position: relative; padding: 5px; gap: 0 !important; border-radius: 22px;
+  background: #FFFFFF; box-shadow: 0 8px 22px rgba(60, 35, 15, .16);
+}
+.rc-photo {
+  height: 200px; border-radius: 18px;
+  background-size: cover; background-position: center; background-color: #6F4E37;
+}
+
+/* Tombol pil melayang di pojok kanan bawah foto */
+[class*="st-key-roast_"] { position: absolute; right: 14px; bottom: 14px; width: auto !important; z-index: 2; }
+[class*="st-key-roast_"] button {
+  min-height: 0; height: 34px; padding: 0 14px; border-radius: 999px;
+  background: rgba(40, 25, 15, .38); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, .45);
+}
+[class*="st-key-roast_"] button:hover { background: rgba(40, 25, 15, .55); border-color: rgba(255, 255, 255, .75); }
+[class*="st-key-roast_"] button p { color: #FFFFFF; font-size: .85rem; font-weight: 600; }
+[class*="st-key-roast_"] [data-testid="stIconMaterial"] { color: #FFFFFF; font-size: 1.1rem; }
+
 /* Muncul halus saat di-scroll (browser yang mendukung) */
 @supports (animation-timeline: view()) {
   .section, .photo { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
