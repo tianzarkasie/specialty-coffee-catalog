@@ -113,9 +113,10 @@ def h(text):
 
 def stat_block(c):
     flavors = ", ".join(split_tags(c["flavor_tags"])[:2])
-    rating = float(c["rating"])
-    rating_html = (f"<div>{h(c['rating'])}</div>"
-                   f"<div class='star-rate'>★★★★★<span style='width:{rating:.0f}%'>★★★★★</span></div>")
+    filled = max(0, min(5, int(float(c["rating"]) / 20 + 0.5)))  # 80 -> 4, 98 -> 5
+    rating_html = (f"<div class='star-rate'><span class='on'>{'★' * filled}</span>"
+                   f"<span class='off'>{'★' * (5 - filled)}</span></div>"
+                   f"<div>{h(c['rating'])}</div>")
     items = [("Asal biji", h(c["origin_1"])), ("Rating", rating_html), ("Rasa", h(flavors))]
     cells = "".join(
         f"<div class='stat-item'><div class='stat-val'>{value}</div>"
@@ -123,7 +124,7 @@ def stat_block(c):
         for label, value in items
     )
     return f"<div class='stat-row'>{cells}</div>"
-
+    
 
 def taste_bars(c):
     rows = "".join(
