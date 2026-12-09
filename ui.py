@@ -223,6 +223,28 @@ div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
 [class*="st-key-card_"] { height: 100%; }
 .footer { margin-top: 56px; padding: 28px; border-radius: 22px; background: #2A1810; color: #CDB9A2; text-align: center; }
 
+/* Carousel fitur: geser ke samping */
+.st-key-carousel {
+  flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden;
+  gap: 18px !important; padding: 8px 4px 24px;
+  scroll-snap-type: x mandatory; scroll-padding-left: 4px;
+  scrollbar-width: thin; scrollbar-color: #C4773B #EFE4D6;
+}
+.st-key-carousel > * {
+  flex: 0 0 min(340px, 82vw) !important; width: min(340px, 82vw) !important;
+  scroll-snap-align: start;
+}
+.st-key-carousel [class*="st-key-feat_"] { height: 100%; }
+.fc-photo {
+  position: relative; height: 230px; border-radius: 16px;
+  background-size: cover; background-position: center; background-color: #6F4E37;
+}
+.fc-title {
+  position: absolute; left: 16px; right: 16px; bottom: 14px;
+  font-family: 'Playfair Display', serif; font-weight: 800; font-size: 1.4rem; color: #FFF6EA;
+}
+.fc-text { color: #6E5949; font-size: .9rem; line-height: 1.55; min-height: 4.6em; margin: 12px 2px 6px; }
+
 /* Dashboard: panel gelap dengan foto kopi */
 .st-key-dash {
   margin-top: 56px; padding: 40px clamp(20px, 4vw, 48px) 36px; border-radius: 28px;
