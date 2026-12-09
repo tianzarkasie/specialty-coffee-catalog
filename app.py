@@ -477,12 +477,17 @@ def page_home():
                 )
                 st.button(f"Buka {title}", key=f"go_{page}", on_click=ui.go, args=(page,))
     ui.section("Pilih tingkat sangrai", "Klik untuk langsung membuka katalog dengan roast tersebut.")
-    for col, roast in zip(st.columns(5), ROAST_ORDER):
-        with col:
-            ui.photo(ui.img(ROAST_NOTES[roast], 400))
-            total = int((df["roast"] == roast).sum())
-            st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
-
+    for i, (col, roast) in enumerate(zip(st.columns(5), ROAST_ORDER)):
+        with col, st.container(key=f"rcard_{i}"):
+            st.markdown(
+                "<div class='rc-photo' style=\"background-image:"
+                "linear-gradient(180deg,rgba(20,10,5,0) 55%,rgba(20,10,5,.55)),"
+                f"url('{ui.img(ROAST_NOTES[roast], 500)}')\"></div>",
+                unsafe_allow_html=True,
+            )
+            st.button(roast, key=f"roast_{roast}", icon=":material/arrow_forward:",
+                      on_click=open_roast, args=(roast,))
+            
     ui.section("Pilih selera", "Langsung tampilkan kopi yang rasa ini paling menonjol.")
     for col, (key, label, text) in zip(st.columns(3), [
         ("asam", "Asam", "Segar dan cerah, seperti buah dan citrus."),
