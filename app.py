@@ -237,13 +237,9 @@ def toggle_compare(cid):
         items.remove(cid)
     else:
         if len(items) >= 2:
-            removed = items.pop(0)
-            st.toast(f"Slot penuh. '{BY_ID[removed]['name']}' diganti.")
+            items.pop(0)
         items.append(cid)
-        if len(items) == 1:
-            st.toast("**Baru 1 dari 2 kopi terpilih**\n\nPilih satu kopi lagi untuk mulai membandingkan.",
-                     icon=":material/compare_arrows:")
-        elif was == 1:  # pilihan kedua: langsung ke halaman Bandingkan
+        if was == 1:  # pilihan kedua: langsung ke halaman Bandingkan
             ui.go("Bandingkan")
     st.session_state.compare_ids = items
 
@@ -816,9 +812,9 @@ st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari
             unsafe_allow_html=True)
 st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
-reopen = st.session_state.pop("reopen", None)
-if reopen is not None:
-    show_detail(reopen)
+st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
+            unsafe_allow_html=True)
+st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
 reopen = st.session_state.pop("reopen", None)
 if reopen is not None:
