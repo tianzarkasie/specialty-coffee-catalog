@@ -113,11 +113,14 @@ def h(text):
 
 def stat_block(c):
     flavors = ", ".join(split_tags(c["flavor_tags"])[:2])
-    items = [("Asal biji", c["origin_1"]), ("Rasa", flavors), ("Rating", c["rating"])]
+    rating = float(c["rating"])
+    rating_html = (f"<div>{h(c['rating'])}</div>"
+                   f"<div class='star-rate'>★★★★★<span style='width:{rating:.0f}%'>★★★★★</span></div>")
+    items = [("Asal biji", h(c["origin_1"])), ("Rating", rating_html), ("Rasa", h(flavors))]
     cells = "".join(
-        f"<div class='stat-item'><div class='stat-val'>{h(v)}</div>"
+        f"<div class='stat-item'><div class='stat-val'>{value}</div>"
         f"<div class='stat-label'>{label}</div></div>"
-        for label, v in items
+        for label, value in items
     )
     return f"<div class='stat-row'>{cells}</div>"
 
