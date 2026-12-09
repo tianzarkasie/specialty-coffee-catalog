@@ -90,6 +90,8 @@ header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSideb
 [class*="st-key-card_"], [class*="st-key-feat_"] { background: #FFFDF9; border-radius: 18px; box-shadow: 0 6px 20px rgba(60,35,15,.07); }
 .photo { height: 160px; border-radius: 12px; background-size: cover; background-position: center; background-color: #6F4E37; }
 .feat-title { font-family: 'Playfair Display', serif; font-size: 1.25rem; font-weight: 800; color: #2A1810; }
+.taste { font-size: .82rem; color: #8A5A34; letter-spacing: .5px; margin: 2px 0 8px; }
+.taste-text { color: #6E5949; font-size: .9rem; margin-bottom: 8px; }
 .feat-text { color: #6E5949; font-size: .88rem; min-height: 88px; }
 .footer { margin-top: 56px; padding: 28px; border-radius: 22px; background: #2A1810; color: #CDB9A2; text-align: center; }
 
@@ -138,11 +140,12 @@ def scroll_top_on_change():
         return
     s.last_page = s.page
     s.nav_count = s.get("nav_count", 0) + 1
-    components.html(
-        f"<script>/*{s.nav_count}*/window.parent.document"
-        ".querySelector('[data-testid=\"stMain\"]')?.scrollTo(0,0)</script>",
-        height=0,
-    )
+    script = (f"<script>/*{s.nav_count}*/(window.parent||window).document"
+              ".querySelector('[data-testid=\"stMain\"]')?.scrollTo(0,0)</script>")
+    try:
+        st.html(script, unsafe_allow_javascript=True)
+    except TypeError:  # Streamlit lama
+        components.html(script, height=0)
 
 
 def section(title, text, anchor=""):
