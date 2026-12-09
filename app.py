@@ -817,12 +817,11 @@ def page_compare():
     }), hide_index=True)
 
 
-# ============================ NAVIGASI ============================
+
 # ============================ NAVIGASI ============================
 ui.inject_css()
 ui.navbar()
 ui.scroll_top_on_change()
-compare_notice()
 
 {
     "Beranda": page_home,
@@ -840,3 +839,13 @@ st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 reopen = st.session_state.pop("reopen", None)
 if reopen is not None:
     show_detail(reopen)
+
+st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
+            unsafe_allow_html=True)
+st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
+
+reopen = st.session_state.pop("reopen", None)
+if reopen is not None:
+    show_detail(reopen)
+
+compare_notice()
