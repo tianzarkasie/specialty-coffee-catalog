@@ -1,5 +1,6 @@
 """Koffee Craft - base model (fokus fungsi, desain menyusul)."""
 import math
+import html
 import re
 
 import pandas as pd
@@ -104,6 +105,24 @@ def dots(value):
 
 def taste_line(c):
     return "   ".join(f"{label} {dots(c[key])}" for key, label in TASTES.items())
+
+def h(text):
+    """Aman untuk HTML, dan '$' tidak dibaca sebagai rumus."""
+    return html.escape(str(text)).replace("$", "&#36;")
+
+
+def stars(value):
+    n = max(0, min(5, int(value)))
+    return f"<span class='on'>{'★' * n}</span><span class='off'>{'★' * (5 - n)}</span>"
+
+
+def taste_block(c):
+    items = "".join(
+        f"<div class='taste-item'><div class='taste-num'>{float(c[key]):.1f}</div>"
+        f"<div class='taste-stars'>{stars(c[key])}</div><div class='taste-label'>{label}</div></div>"
+        for key, label in TASTES.items()
+    )
+    return f"<div class='taste-row'>{items}</div>"
 
 
 # ============================ DATA ============================
@@ -336,16 +355,21 @@ def show_detail(cid):
 
 def card(c, prefix):
     cid = int(c["coffee_id"])
+    meta = f"{c['roaster']} | {c['origin_2']}"
+    tags = f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"
+    price = f"&#36;{float(c['100g_USD']):,.2f}"
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
         if "match_score" in c:
             st.caption(f"{c['match_score']}% cocok")
-        st.markdown(f"**{esc(c['name'])}**")
-        st.caption(esc(f"{c['roaster']} | {c['origin_2']}"))
-        st.write(f"Rating {c['rating']} | {money(c['100g_USD'])} / 100g")
-        st.caption(esc(f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"))
-        st.markdown(f"<div class='taste'>{taste_line(c)}</div>", unsafe_allow_html=True)
-        st.write(esc(c["desc_3"]))
+        st.markdown(
+            f"<div class='card-name'>{h(c['name'])}</div>"
+            f"<div class='card-meta'>{h(meta)}</div>"
+            f"<div class='card-rating'>Rating {c['rating']} | {price} / 100g</div>"
+            f"<div class='card-tags'>{h(tags)}</div>"
+            + taste_block(c),
+            unsafe_allow_html=True,
+        )
         a, b, d = st.columns(3)
         if a.button("Detail", key=f"{prefix}_d_{cid}"):
             show_detail(cid)
@@ -353,7 +377,8 @@ def card(c, prefix):
                  key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,))
         d.button("Dipilih" if cid in st.session_state.compare_ids else "Banding",
                  key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,))
-
+        with st.expander("Show more"):
+            st.write(esc(c["desc_3"]))
 
 def grid(items, prefix):
     for i in range(0, len(items), 3):
