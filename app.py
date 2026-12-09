@@ -17,6 +17,8 @@ from algorithms import (
     merge_sort,
 )
 
+from theme import show, inject_dashboard_css, ROAST_COLORS, CARAMEL, DARK_BROWN
+
 # Paksa tema terang dari kode, agar tetap terbaca walau browser memakai mode gelap
 # dan walau .streamlit/config.toml tidak ikut ter-upload.
 try:
@@ -450,6 +452,8 @@ def page_home():
 
 
 def dashboard():
+    inject_dashboard_css()
+
     a, b, c, d = st.columns(4)
     a.metric("Total kopi", f"{len(df):,}")
     b.metric("Roaster / Negara", f"{df['roaster'].nunique()} / {df['loc_country'].nunique()}")
@@ -463,18 +467,43 @@ def dashboard():
         left, right = st.columns(2)
         roast = df["roast"].value_counts().reindex(ROAST_ORDER).fillna(0).reset_index()
         roast.columns = ["Roast", "Jumlah"]
-        left.plotly_chart(px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast"))
-        right.plotly_chart(px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian"))
+
+        fig = px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast",
+                     color="Roast", color_discrete_map=ROAST_COLORS)
+        fig.update_layout(showlegend=False)
+        fig.update_traces(textposition="outside")
+        with left:
+            show(fig)
+
+        fig = px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian",
+                     color_discrete_sequence=[CARAMEL, DARK_BROWN, "#E3B58A"])
+        fig.update_traces(marker=dict(line=dict(color="#FFFDFA", width=2)))
+        with right:
+            show(fig)
+
         trend = df.groupby("review_year").agg(rating=("rating", "mean"), jumlah=("coffee_id", "count")).reset_index()
         left, right = st.columns(2)
-        left.plotly_chart(px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun"))
-        right.plotly_chart(px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun"))
+
+        fig = px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun")
+        fig.update_traces(line=dict(color=CARAMEL, width=3), marker=dict(color=CARAMEL, size=8))
+        with left:
+            show(fig)
+
+        fig = px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun")
+        fig.update_traces(marker_color=DARK_BROWN)
+        with right:
+            show(fig)
+
     with t2:
-        st.plotly_chart(px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
-                                   hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating"))
+        fig = px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
+                         color_discrete_map=ROAST_COLORS, category_orders={"roast": ROAST_ORDER},
+                         hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating")
+        fig.update_traces(marker=dict(size=7, opacity=0.75))
+        show(fig, height=420)
         corr = df[["100g_USD", "rating", "aroma", "body", "flavor", "aftertaste"]].corr()["100g_USD"].drop("100g_USD")
         st.write("Korelasi harga dengan skor (0 = tidak berhubungan, 1 = sangat searah):")
         st.dataframe(corr.round(2).rename("korelasi").reset_index().rename(columns={"index": "skor"}), hide_index=True)
+
     with t3:
         scores = df[["roast", "serving_type", "aroma", "acid", "body", "flavor", "aftertaste", "with_milk"]].copy()
         # nilai 0 berarti tidak dinilai, bukan skor nol
@@ -492,8 +521,7 @@ def dashboard():
     top, meta = merge_sort(records, key="rating", descending=True)
     inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
     grid(top[:3], "top")
-
-
+    
 def page_search():
     ui.banner("Cari Kopi", "Pencarian yang memaafkan salah ketik.", ui.CUP,
               ["Ketik nama, roaster, asal, atau rasa lalu Enter.",
