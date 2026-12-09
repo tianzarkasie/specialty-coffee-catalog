@@ -3,27 +3,26 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-# Warna diambil dari tampilan web KoffeeCraft.
-BG_CREAM   = "#F8F0E8"   # latar halaman
-CARD       = "#FFFDFA"   # latar kartu
-DARK_BROWN = "#2B1810"   # judul, teks utama
-MID_BROWN  = "#6B4F3F"   # teks sekunder
-CARAMEL    = "#C8793F"   # warna aksen utama
-GRID       = "#E8DDD2"   # garis grid
+# Warna dan font disamakan dengan ui.py
+BG_CREAM   = "#F8F2EA"   # latar halaman
+CARD       = "#FFFDF9"   # latar kartu
+DARK_BROWN = "#2A1810"   # judul, teks utama
+MID_BROWN  = "#6E5949"   # teks sekunder
+CARAMEL    = "#C4773B"   # warna aksen utama
+GRID       = "#E9DCCB"   # garis grid
 
-COFFEE_COLORWAY = ["#C8793F", "#2B1810", "#8B5A3C", "#E3B58A", "#5A3825", "#B89A82"]
+COFFEE_COLORWAY = ["#C4773B", "#2A1810", "#8B5A3C", "#E3B58A", "#5A3825", "#B89A82"]
 
-# Gradasi roast dari terang ke gelap
 ROAST_COLORS = {
     "Light": "#E3B58A",
-    "Medium-Light": "#C8793F",
+    "Medium-Light": "#C4773B",
     "Medium": "#8B5A3C",
     "Medium-Dark": "#5A3825",
-    "Dark": "#2B1810",
+    "Dark": "#2A1810",
 }
 
-FONT_BODY = "Outfit, sans-serif"        # ganti sesuai font body di web
-FONT_HEAD = "Playfair Display, serif"   # font judul di web
+FONT_BODY = "Plus Jakarta Sans, sans-serif"
+FONT_HEAD = "Playfair Display, serif"
 
 
 def apply_coffee_theme(fig, title=None, height=300):
@@ -57,19 +56,19 @@ def inject_dashboard_css():
     st.markdown("""
     <style>
     [data-testid="stMetric"] {
-        background: #FFFDFA;
-        border: 1px solid #E8DDD2;
+        background: #FFFDF9;
+        border: 1px solid #E9DCCB;
         border-radius: 16px;
         padding: 14px 18px;
     }
-    [data-testid="stMetricLabel"] p { color: #6B4F3F; }
+    [data-testid="stMetricLabel"] p { color: #6E5949; }
     [data-testid="stMetricValue"] {
-        color: #2B1810;
+        color: #2A1810;
         font-family: "Playfair Display", serif;
     }
-    .stTabs [data-baseweb="tab"] { color: #6B4F3F; }
-    .stTabs [aria-selected="true"] { color: #C8793F; }
-    .stTabs [data-baseweb="tab-highlight"] { background-color: #C8793F; }
+    .stTabs [data-baseweb="tab"] { color: #6E5949; }
+    .stTabs [aria-selected="true"] { color: #C4773B; }
+    .stTabs [data-baseweb="tab-highlight"] { background-color: #C4773B; }
     </style>
     """, unsafe_allow_html=True)
 
