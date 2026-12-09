@@ -111,18 +111,25 @@ def h(text):
     return html.escape(str(text)).replace("$", "&#36;")
 
 
-def stars(value):
-    n = max(0, min(5, int(value)))
-    return f"<span class='on'>{'★' * n}</span><span class='off'>{'★' * (5 - n)}</span>"
+def stat_block(c):
+    flavors = ", ".join(split_tags(c["flavor_tags"])[:2])
+    items = [("Asal biji", c["origin_1"]), ("Rasa", flavors), ("Rating", c["rating"])]
+    cells = "".join(
+        f"<div class='stat-item'><div class='stat-val'>{h(v)}</div>"
+        f"<div class='stat-label'>{label}</div></div>"
+        for label, v in items
+    )
+    return f"<div class='stat-row'>{cells}</div>"
 
 
-def taste_block(c):
-    items = "".join(
-        f"<div class='taste-item'><div class='taste-num'>{float(c[key]):.1f}</div>"
-        f"<div class='taste-stars'>{stars(c[key])}</div><div class='taste-label'>{label}</div></div>"
+def taste_bars(c):
+    rows = "".join(
+        f"<div class='tb-row'><span class='tb-label'>{label}</span>"
+        f"<div class='tb-track'><div class='tb-fill' style='width:{int(c[key]) * 20}%'></div></div>"
+        f"<span class='tb-pct'>{int(c[key]) * 20}%</span></div>"
         for key, label in TASTES.items()
     )
-    return f"<div class='taste-row'>{items}</div>"
+    return f"<div class='taste-bars'>{rows}</div>"
 
 
 # ============================ DATA ============================
@@ -355,19 +362,16 @@ def show_detail(cid):
 
 def card(c, prefix):
     cid = int(c["coffee_id"])
-    meta = f"{c['roaster']} | {c['origin_2']}"
-    tags = f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"
-    price = f"&#36;{float(c['100g_USD']):,.2f}"
+    where = f"{c['roaster']}, {c['loc_country']}"
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
         if "match_score" in c:
             st.caption(f"{c['match_score']}% cocok")
         st.markdown(
-            f"<div class='card-name'>{h(c['name'])}</div>"
-            f"<div class='card-meta'>{h(meta)}</div>"
-            f"<div class='card-rating'>Rating {c['rating']} | {price} / 100g</div>"
-            f"<div class='card-tags'>{h(tags)}</div>"
-            + taste_block(c),
+            f"<div class='card-name' title='{h(c['name'])}'>{h(c['name'])}</div>"
+            f"<div class='card-meta'>{h(where)}</div>"
+            + stat_block(c)
+            + taste_bars(c),
             unsafe_allow_html=True,
         )
         b, d = st.columns(2)
@@ -377,7 +381,7 @@ def card(c, prefix):
                  key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,), width="stretch")
         if st.button("Detail", key=f"{prefix}_d_{cid}", width="stretch"):
             show_detail(cid)
-
+            
 def grid(items, prefix):
     for i in range(0, len(items), 3):
         for col, item in zip(st.columns(3), items[i:i + 3]):
