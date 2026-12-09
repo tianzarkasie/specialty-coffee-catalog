@@ -112,13 +112,14 @@ def load_data():
 
 
 @st.cache_resource
-def get_bst(_records):
+def get_bst(_records, columns):
+    # 'columns' ikut jadi kunci cache: jika kolom data berubah, BST dibangun ulang
     return build_rating_bst(_records)
 
 
 df, records = load_data()
 BY_ID = {int(r["coffee_id"]): r for r in records}
-BST = get_bst(records)
+BST = get_bst(records, tuple(df.columns))
 
 # Semua batas input diambil dari data, tidak ditulis manual
 R_MIN, R_MAX = int(df["rating"].min()), int(df["rating"].max())
@@ -539,11 +540,9 @@ def page_catalog():
         b.multiselect("Suka rasa (skor 4-5)", list(TASTES.values()), key="f_like",
                       help="Hanya kopi yang rasa ini tinggi.")
         c.radio("Jenis sajian", SERVING, key="f_serving")
-        a, b = st.columns([1, 2])
+        a, _, _ = st.columns(3)
         a.multiselect("Hindari rasa (skor 1-2)", list(TASTES.values()), key="f_avoid",
                       help="Hanya kopi yang rasa ini rendah.")
-        b.caption("Skor rasa 1 sampai 5 dibandingkan dengan seluruh koleksi. Asam berasal dari skor juri, "
-                  "pahit dan manis adalah estimasi dari tingkat sangrai, Agtron, dan catatan rasa.")
         a, b = st.columns(2)
         a.slider(f"Rating ({R_MIN} sampai {R_MAX})", R_MIN, R_MAX, key="f_rating")
         b.slider(f"Tahun review ({Y_MIN} sampai {Y_MAX})", Y_MIN, Y_MAX, key="f_year")
