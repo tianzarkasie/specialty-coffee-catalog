@@ -346,8 +346,28 @@ def radar_axes(coffees):
     return axes
 
 
+@st.fragment
+def dialog_actions(cid):
+    """Bookmark dan Bandingkan. Fragment sendiri, jadi klik tidak merender ulang seluruh dialog."""
+    saved = cid in st.session_state.wishlist
+    compared = cid in st.session_state.compare_ids
+    with st.container(horizontal=True, vertical_alignment="center"):
+        with st.container(key=f"dlgbm_{'on' if saved else 'off'}"):
+            st.button("Rak", key="dlg_bookmark", help="Simpan / hapus dari Rak",
+                      on_click=toggle_wishlist, args=(cid,))
+        if st.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
+                     on_click=toggle_compare, args=(cid,), width="stretch"):
+            if st.session_state.page != "Bandingkan":
+                st.session_state.reopen = cid  # buka lagi dialog setelah halaman dimuat ulang
+            st.rerun()
 
-@st.dialog("Detail Kopi", width="large")
+try:
+    _dialog = st.dialog("Detail Kopi", width="large", on_dismiss="rerun")
+except TypeError:
+    _dialog = st.dialog("Detail Kopi", width="large")
+
+
+@_dialog
 def show_detail(cid):
     c = BY_ID[cid]
     place = str(c["location"])
@@ -392,22 +412,8 @@ def show_detail(cid):
     with st.expander("Cerita kebun dan roaster"):
         st.write(esc(c["desc_2"]))
 
-    saved = cid in st.session_state.wishlist
-    compared = cid in st.session_state.compare_ids
-    # st.rerun menutup dialog, jadi ditandai agar dibuka kembali
-    with st.container(horizontal=True, vertical_alignment="center"):
-        if st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
-                     key="dlg_save_on" if saved else "dlg_save_off",
-                     icon=":material/bookmark:",
-                     help="Hapus dari Rak" if saved else "Simpan ke Rak",
-                     on_click=toggle_wishlist, args=(cid,), width="content"):
-            st.session_state.reopen = cid
-            st.rerun()
-        if st.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
-                     on_click=toggle_compare, args=(cid,), width="stretch"):
-            if st.session_state.page != "Bandingkan":
-                st.session_state.reopen = cid
-            st.rerun()
+    dialog_actions(cid)
+    
                     
 def card(c, prefix):
     cid = int(c["coffee_id"])
