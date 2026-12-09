@@ -376,32 +376,13 @@ EXTRA_CSS = """
   background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
 }
 
-/* Notifikasi kanan atas */
-.st-key-notice {
-  position: fixed; top: 84px; right: 20px; z-index: 1000010;
-  width: min(420px, calc(100vw - 24px)) !important;
-  padding: 14px 16px; border-radius: 20px; gap: 12px !important;
-  background: #F3E4D1; border: 1px solid #E6D2B8; box-shadow: 0 14px 34px rgba(60, 35, 15, .22);
-  animation: nt-in .25s ease-out;
+/* Toast (notifikasi) di kanan atas */
+[data-testid="stToastContainer"] { top: 84px !important; bottom: auto !important; right: 20px !important; left: auto !important; }
+[data-testid="stToast"] {
+  background: #F3E4D1 !important; border: 1px solid #E6D2B8; border-radius: 20px;
+  padding: 14px 16px; box-shadow: 0 14px 34px rgba(60, 35, 15, .22);
 }
-@keyframes nt-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
-.st-key-notice > *:first-child { flex: 1 1 auto; }
-.nt-wrap { display: flex; align-items: center; gap: 14px; }
-.nt-icon {
-  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px;
-  background: #FBF3E8; color: #C4773B; font-size: 1.4rem; font-weight: 700;
-  display: flex; align-items: center; justify-content: center;
-}
-.nt-title { font-weight: 700; color: #2A1810; font-size: 1rem; }
-.nt-sub { color: #6E5949; font-size: .88rem; margin-top: 2px; }
-.st-key-notice_close { margin-left: auto; width: auto !important; flex: 0 0 auto; }
-.st-key-notice_close button {
-  width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 10px;
-  background: rgba(196, 119, 59, .2); color: #2A1810;
-}
-.st-key-notice_close button:hover { background: rgba(196, 119, 59, .35); }
-.st-key-notice_close [data-testid="stMarkdownContainer"] { display: none; }
-.st-key-notice_close [data-testid="stIconMaterial"] { color: #2A1810; font-size: 1.2rem; }
+[data-testid="stToast"] p, [data-testid="stToast"] span { color: #2A1810; }
 </style>
 """
 
