@@ -328,7 +328,8 @@ def show_detail(cid):
         place = f"{place}, {c['loc_country']}"
     st.markdown(
         f"<div class='d-name'>{h(c['name'])}</div>"
-        f"<div class='d-meta pin'>{h(c['roaster'])} · {h(place)} · {h(c['review_date'])}</div>",
+        f"<div class='d-meta pin'>{h(c['roaster'])} · {h(place)} · {h(c['review_date'])}</div>"
+        f"<div class='d-summary'>{h(c['desc_3'])}</div>",
         unsafe_allow_html=True,
     )
     a, b, d = st.columns(3)
@@ -342,10 +343,8 @@ def show_detail(cid):
         ("Cocok dengan susu", "Ya" if c["is_milk_friendly"] else "Tidak"),
         ("Rekomendasi seduh", h(c["brew_method"])),
         ("Rasa", h(c["flavor_tags"])),
+        ("Agtron (biji / bubuk)", f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}"),
     ]
-    rows += [(label, f"<span class='dots'>{dots(c[key])}</span>{LEVELS[c[key]]}")
-             for key, label in TASTES.items()]
-    rows.append(("Agtron (biji / bubuk)", f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}"))
     table = (
         "<div class='spec'>"
         + "".join(f"<div class='spec-row'><span class='k'>{k}</span><span class='v'>{v}</span></div>"
@@ -353,12 +352,23 @@ def show_detail(cid):
         + "</div>"
     )
 
+    saved = cid in st.session_state.wishlist
+    compared = cid in st.session_state.compare_ids
+
     left, right = st.columns([5, 6])
     with left:
         ui.photo(ui.coffee_image(c["roast"], cid))
+        # tombol bookmark melayang di pojok kanan atas foto (posisinya diatur CSS)
+        if st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
+                     key="dlg_save_on" if saved else "dlg_save_off",
+                     icon=":material/bookmark:",
+                     help="Hapus dari Rak" if saved else "Simpan ke Rak",
+                     on_click=toggle_wishlist, args=(cid,)):
+            st.session_state.reopen = cid
+            st.rerun()
         st.plotly_chart(radar([c], radar_axes([c])))
     with right:
-        st.markdown(f"<div class='d-summary'>{h(c['desc_3'])}</div>" + table, unsafe_allow_html=True)
+        st.markdown(table + taste_bars(c), unsafe_allow_html=True)
         st.caption("Asam dari skor juri; pahit dan manis estimasi dari sangrai, Agtron, dan catatan rasa.")
 
     with st.expander("Catatan rasa", expanded=True):
@@ -366,18 +376,12 @@ def show_detail(cid):
     with st.expander("Cerita kebun dan roaster"):
         st.write(esc(c["desc_2"]))
 
-    x, y = st.columns(2)
-    saved = cid in st.session_state.wishlist
-    compared = cid in st.session_state.compare_ids
     # st.rerun menutup dialog, jadi ditandai agar dibuka kembali
-    if x.button("Hapus dari Rak" if saved else "Simpan ke Rak", key="dlg_save",
-                on_click=toggle_wishlist, args=(cid,)):
+    if st.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
+                 on_click=toggle_compare, args=(cid,), width="stretch"):
         st.session_state.reopen = cid
         st.rerun()
-    if y.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
-                on_click=toggle_compare, args=(cid,)):
-        st.session_state.reopen = cid
-        st.rerun()
+                     
                     
 def card(c, prefix):
     cid = int(c["coffee_id"])
