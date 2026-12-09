@@ -319,7 +319,7 @@ def radar_axes(coffees):
     return axes
 
 
-@st.dialog("Detail Kopi", width="large")
+
 @st.dialog("Detail Kopi", width="large")
 def show_detail(cid):
     c = BY_ID[cid]
