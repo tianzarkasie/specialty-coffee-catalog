@@ -1,5 +1,6 @@
 """Koffee Craft - base model (fokus fungsi, desain menyusul)."""
 import math
+import html
 import re
 
 import pandas as pd
@@ -13,9 +14,11 @@ from algorithms import (
     build_rating_bst,
     count_tree_leaves_recursive,
     find_similar_flavor_chain,
-    linear_search,
+    fuzzy_search,
     merge_sort,
 )
+
+from theme import show, inject_dashboard_css, ROAST_COLORS_DARK, ACCENT, CREAM, DARK_BG
 
 # Paksa tema terang dari kode, agar tetap terbaca walau browser memakai mode gelap
 # dan walau .streamlit/config.toml tidak ikut ter-upload.
@@ -103,6 +106,35 @@ def dots(value):
 def taste_line(c):
     return "   ".join(f"{label} {dots(c[key])}" for key, label in TASTES.items())
 
+def h(text):
+    """Aman untuk HTML, dan '$' tidak dibaca sebagai rumus."""
+    return html.escape(str(text)).replace("$", "&#36;")
+
+
+def stat_block(c):
+    flavors = ", ".join(split_tags(c["flavor_tags"])[:2])
+    filled = max(0, min(5, int(float(c["rating"]) / 20 + 0.5)))  # 80 -> 4, 98 -> 5
+    rating_html = (f"<div class='star-rate'><span class='on'>{'★' * filled}</span>"
+                   f"<span class='off'>{'★' * (5 - filled)}</span></div>"
+                   f"<div>{h(c['rating'])}</div>")
+    items = [("Asal biji", h(c["origin_1"])), ("Rating", rating_html), ("Rasa", h(flavors))]
+    cells = "".join(
+        f"<div class='stat-item'><div class='stat-val'>{value}</div>"
+        f"<div class='stat-label'>{label}</div></div>"
+        for label, value in items
+    )
+    return f"<div class='stat-row'>{cells}</div>"
+    
+
+def taste_bars(c):
+    rows = "".join(
+        f"<div class='tb-row'><span class='tb-label'>{label}</span>"
+        f"<div class='tb-track'><div class='tb-fill' style='width:{int(c[key]) * 20}%'></div></div>"
+        f"<span class='tb-pct'>{int(c[key]) * 20}%</span></div>"
+        for key, label in TASTES.items()
+    )
+    return f"<div class='taste-bars'>{rows}</div>"
+
 
 # ============================ DATA ============================
 @st.cache_data
@@ -158,6 +190,7 @@ DEFAULTS = {
     "wishlist": [],
     "compare_ids": [],
     "q": "",
+    "q_threshold": 70,
     "q_limit": 12,
     "target_rating": 95,
     "chain_id": int(records[0]["coffee_id"]),
@@ -199,15 +232,16 @@ def toggle_wishlist(cid):
 
 def toggle_compare(cid):
     items = list(st.session_state.compare_ids)
+    was = len(items)
     if cid in items:
         items.remove(cid)
     else:
         if len(items) >= 2:
-            removed = items.pop(0)
-            st.toast(f"Slot penuh. '{BY_ID[removed]['name']}' diganti.")
+            items.pop(0)
         items.append(cid)
+        if was == 1:  # pilihan kedua: langsung ke halaman Bandingkan
+            ui.go("Bandingkan")
     st.session_state.compare_ids = items
-
 
 def inspector(text):
     if st.session_state.get("inspector", True):
@@ -286,70 +320,101 @@ def radar_axes(coffees):
     return axes
 
 
-@st.dialog("Detail Kopi", width="large")
+@st.fragment
+def dialog_actions(cid):
+    """Bookmark dan Bandingkan. Fragment sendiri, jadi klik tidak merender ulang seluruh dialog."""
+    saved = cid in st.session_state.wishlist
+    compared = cid in st.session_state.compare_ids
+    with st.container(horizontal=True, vertical_alignment="center"):
+        with st.container(key=f"dlgbm_{'on' if saved else 'off'}"):
+            st.button("Rak", key="dlg_bookmark", help="Simpan / hapus dari Rak",
+                      on_click=toggle_wishlist, args=(cid,))
+        if st.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
+                     on_click=toggle_compare, args=(cid,), width="stretch"):
+            if st.session_state.page != "Bandingkan":
+                st.session_state.reopen = cid  # buka lagi dialog setelah halaman dimuat ulang
+            st.rerun()
+
+try:
+    _dialog = st.dialog("Detail Kopi", width="large", on_dismiss="rerun")
+except TypeError:
+    _dialog = st.dialog("Detail Kopi", width="large")
+
+
+@_dialog
 def show_detail(cid):
     c = BY_ID[cid]
-    st.subheader(esc(c["name"]))
-    st.caption(esc(f"{c['roaster']} | {c['location']}, {c['loc_country']} | {c['review_date']}"))
+    place = str(c["location"])
+    if not place.endswith(str(c["loc_country"])):  # hindari "Taiwan, Taiwan"
+        place = f"{place}, {c['loc_country']}"
+    st.markdown(
+        f"<div class='d-name'>{h(c['name'])}</div>"
+        f"<div class='d-meta pin'>{h(c['roaster'])} · {h(place)} · {h(c['review_date'])}</div>"
+        f"<div class='d-summary'>{h(c['desc_3'])}</div>",
+        unsafe_allow_html=True,
+    )
     a, b, d = st.columns(3)
     a.metric("Rating", f"{c['rating']}/100")
     b.metric("Harga / 100g", f"${c['100g_USD']:.2f}")
     d.metric("Roast", c["roast"])
 
-    left, right = st.columns(2)
+    rows = [
+        ("Asal biji", f"{h(c['origin_1'])}, {h(c['origin_2'])}"),
+        ("Sajian", h(c["serving_type"])),
+        ("Cocok dengan susu", "Ya" if c["is_milk_friendly"] else "Tidak"),
+        ("Rekomendasi seduh", h(c["brew_method"])),
+        ("Rasa", h(c["flavor_tags"])),
+        ("Agtron (biji / bubuk)", f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}"),
+    ]
+    table = (
+        "<div class='spec'>"
+        + "".join(f"<div class='spec-row'><span class='k'>{k}</span><span class='v'>{v}</span></div>"
+                  for k, v in rows)
+        + "</div>"
+    )
+
+    left, right = st.columns([5, 6])
     with left:
         ui.photo(ui.coffee_image(c["roast"], cid))
         st.plotly_chart(radar([c], radar_axes([c])))
     with right:
-        st.write(f"**Asal biji:** {esc(c['origin_1'])}, {esc(c['origin_2'])}")
-        st.write(f"**Sajian:** {c['serving_type']}")
-        st.write(f"**Cocok dengan susu:** {'Ya' if c['is_milk_friendly'] else 'Tidak'}")
-        st.write(f"**Rekomendasi seduh:** {c['brew_method']}")
-        st.write(f"**Rasa:** {esc(c['flavor_tags'])}")
-        for key, label in TASTES.items():
-            st.write(f"**{label}:** {dots(c[key])} {LEVELS[c[key]].lower()}")
+        st.markdown(table + taste_bars(c), unsafe_allow_html=True)
         st.caption("Asam dari skor juri; pahit dan manis estimasi dari sangrai, Agtron, dan catatan rasa.")
-        st.write(f"**Agtron (biji / bubuk):** {agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}")
 
-    st.write(f"**Ringkasan:** {esc(c['desc_3'])}")
     with st.expander("Catatan rasa", expanded=True):
         st.write(esc(c["desc_1"]))
     with st.expander("Cerita kebun dan roaster"):
         st.write(esc(c["desc_2"]))
 
-    x, y = st.columns(2)
-    saved = cid in st.session_state.wishlist
-    compared = cid in st.session_state.compare_ids
-    # st.rerun menutup dialog, jadi ditandai agar dibuka kembali
-    if x.button("Hapus dari Rak" if saved else "Simpan ke Rak", key="dlg_save",
-                on_click=toggle_wishlist, args=(cid,)):
-        st.session_state.reopen = cid
-        st.rerun()
-    if y.button("Batal Bandingkan" if compared else "Bandingkan", key="dlg_cmp",
-                on_click=toggle_compare, args=(cid,)):
-        st.session_state.reopen = cid
-        st.rerun()
-
-
+    dialog_actions(cid)
+    
+                    
 def card(c, prefix):
     cid = int(c["coffee_id"])
+    where = f"{c['roaster']}, {c['loc_country']}"
+    saved = cid in st.session_state.wishlist
+    compared = cid in st.session_state.compare_ids
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
-        st.markdown(f"**{esc(c['name'])}**")
-        st.caption(esc(f"{c['roaster']} | {c['origin_2']}"))
-        st.write(f"Rating {c['rating']} | {money(c['100g_USD'])} / 100g")
-        st.caption(esc(f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"))
-        st.markdown(f"<div class='taste'>{taste_line(c)}</div>", unsafe_allow_html=True)
-        st.write(esc(c["desc_3"]))
-        a, b, d = st.columns(3)
-        if a.button("Detail", key=f"{prefix}_d_{cid}"):
+        # bookmark melayang di pojok kanan atas, tepat di bawah foto (posisinya diatur CSS)
+        st.button("Hapus dari Rak" if saved else "Simpan ke Rak",
+                  key=f"bm_{'on' if saved else 'off'}_{prefix}_{cid}",
+                  help="Hapus dari Rak" if saved else "Simpan ke Rak",
+                  on_click=toggle_wishlist, args=(cid,), width="content")
+        if "match_score" in c:
+            st.caption(f"{c['match_score']}% cocok")
+        st.markdown(
+            f"<div class='card-name' title='{h(c['name'])}'>{h(c['name'])}</div>"
+            f"<div class='card-meta'>{h(where)}</div>"
+            + stat_block(c)
+            + taste_bars(c),
+            unsafe_allow_html=True,
+        )
+        st.button("Dipilih" if compared else "Banding", key=f"{prefix}_c_{cid}",
+                  on_click=toggle_compare, args=(cid,), width="stretch")
+        if st.button("Detail", key=f"{prefix}_d_{cid}", width="stretch"):
             show_detail(cid)
-        b.button("Tersimpan" if cid in st.session_state.wishlist else "Simpan",
-                 key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,))
-        d.button("Dipilih" if cid in st.session_state.compare_ids else "Banding",
-                 key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,))
-
-
+            
 def grid(items, prefix):
     for i in range(0, len(items), 3):
         for col, item in zip(st.columns(3), items[i:i + 3]):
@@ -411,25 +476,30 @@ def page_home():
             unsafe_allow_html=True,
         )
 
-    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, pilih sesuai kebutuhanmu.", "fitur")
-    for start in (0, 3):
-        for i, col in enumerate(st.columns(3)):
-            if start + i >= len(FEATURES):
-                continue
-            title, page, image, text = FEATURES[start + i]
-            with col, st.container(border=True, key=f"feat_{start + i}"):
-                ui.photo(ui.img(image, 600))
-                st.markdown(f"<div class='feat-title'>{title}</div><div class='feat-text'>{text}</div>",
-                            unsafe_allow_html=True)
+    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, geser ke samping untuk melihat semuanya.", "fitur")
+    with st.container(horizontal=True, key="carousel"):
+        for i, (title, page, image, text) in enumerate(FEATURES):
+            with st.container(border=True, key=f"feat_{i}"):
+                st.markdown(
+                    "<div class='fc-photo' style=\"background-image:"
+                    "linear-gradient(180deg,rgba(25,12,6,0) 40%,rgba(25,12,6,.8)),"
+                    f"url('{ui.img(image, 700)}')\"><div class='fc-title'>{title}</div></div>"
+                    f"<div class='fc-text'>{text}</div>",
+                    unsafe_allow_html=True,
+                )
                 st.button(f"Buka {title}", key=f"go_{page}", on_click=ui.go, args=(page,))
-
     ui.section("Pilih tingkat sangrai", "Klik untuk langsung membuka katalog dengan roast tersebut.")
-    for col, roast in zip(st.columns(5), ROAST_ORDER):
-        with col:
-            ui.photo(ui.img(ROAST_NOTES[roast], 400))
-            total = int((df["roast"] == roast).sum())
-            st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
-
+    for i, (col, roast) in enumerate(zip(st.columns(5), ROAST_ORDER)):
+        with col, st.container(key=f"rcard_{i}"):
+            st.markdown(
+                "<div class='rc-photo' style=\"background-image:"
+                "linear-gradient(180deg,rgba(20,10,5,0) 55%,rgba(20,10,5,.55)),"
+                f"url('{ui.img(ROAST_NOTES[roast], 500)}')\"></div>",
+                unsafe_allow_html=True,
+            )
+            st.button(roast, key=f"roast_{roast}", icon=":material/arrow_forward:",
+                      on_click=open_roast, args=(roast,))
+            
     ui.section("Pilih selera", "Langsung tampilkan kopi yang rasa ini paling menonjol.")
     for col, (key, label, text) in zip(st.columns(3), [
         ("asam", "Asam", "Segar dan cerah, seperti buah dan citrus."),
@@ -442,11 +512,21 @@ def page_home():
             st.button(f"Kopi paling {label.lower()} ({int((df[key] >= 4).sum())})", key=f"taste_{key}",
                       on_click=open_taste, args=(label,))
 
-    ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
-    dashboard()
+    top_picks()
+    with st.container(key="dash"):
+        ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
+        dashboard()
+
+def top_picks():
+    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
+    top, meta = merge_sort(records, key="rating", descending=True)
+    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
+    grid(top[:3], "top")
 
 
 def dashboard():
+    inject_dashboard_css()
+
     a, b, c, d = st.columns(4)
     a.metric("Total kopi", f"{len(df):,}")
     b.metric("Roaster / Negara", f"{df['roaster'].nunique()} / {df['loc_country'].nunique()}")
@@ -460,18 +540,44 @@ def dashboard():
         left, right = st.columns(2)
         roast = df["roast"].value_counts().reindex(ROAST_ORDER).fillna(0).reset_index()
         roast.columns = ["Roast", "Jumlah"]
-        left.plotly_chart(px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast"))
-        right.plotly_chart(px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian"))
+
+        fig = px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast",
+                     color="Roast", color_discrete_map=ROAST_COLORS_DARK)
+        fig.update_layout(showlegend=False)
+        fig.update_traces(textposition="outside", cliponaxis=False)
+        with left:
+            show(fig)
+
+        fig = px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian",
+                     color_discrete_sequence=[ACCENT, CREAM, "#9A5A32"])
+        fig.update_traces(marker=dict(line=dict(color=DARK_BG, width=2)),
+                          textfont=dict(color="#2A1810"))
+        with right:
+            show(fig)
+
         trend = df.groupby("review_year").agg(rating=("rating", "mean"), jumlah=("coffee_id", "count")).reset_index()
         left, right = st.columns(2)
-        left.plotly_chart(px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun"))
-        right.plotly_chart(px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun"))
+
+        fig = px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun")
+        fig.update_traces(line=dict(color=ACCENT, width=3), marker=dict(color=ACCENT, size=8))
+        with left:
+            show(fig)
+
+        fig = px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun")
+        fig.update_traces(marker_color=ACCENT)
+        with right:
+            show(fig)
+
     with t2:
-        st.plotly_chart(px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
-                                   hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating"))
+        fig = px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
+                         color_discrete_map=ROAST_COLORS_DARK, category_orders={"roast": ROAST_ORDER},
+                         hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating")
+        fig.update_traces(marker=dict(size=7, opacity=0.8))
+        show(fig, height=420)
         corr = df[["100g_USD", "rating", "aroma", "body", "flavor", "aftertaste"]].corr()["100g_USD"].drop("100g_USD")
         st.write("Korelasi harga dengan skor (0 = tidak berhubungan, 1 = sangat searah):")
         st.dataframe(corr.round(2).rename("korelasi").reset_index().rename(columns={"index": "skor"}), hide_index=True)
+
     with t3:
         scores = df[["roast", "serving_type", "aroma", "acid", "body", "flavor", "aftertaste", "with_milk"]].copy()
         # nilai 0 berarti tidak dinilai, bukan skor nol
@@ -484,39 +590,34 @@ def dashboard():
         st.write("**Rata-rata skor asam, pahit, manis per tingkat sangrai (1 sampai 5)**")
         st.dataframe(df.groupby("roast")[list(TASTES)].mean().reindex(ROAST_ORDER).round(2)
                      .rename(columns=TASTES))
-
-    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
-    top, meta = merge_sort(records, key="rating", descending=True)
-    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']:.2f} ms")
-    grid(top[:3], "top")
-
-
+    
 def page_search():
-    ui.banner("Cari Kopi", "Cari berdasarkan nama, roaster, asal, atau rasa.", ui.CUP,
-              ["Ketik satu atau beberapa kata lalu Enter.",
-               "Semua kata harus ada pada kopi yang ditampilkan. Hasil diurutkan dari rating tertinggi.",
+    ui.banner("Cari Kopi", "Pencarian yang memaafkan salah ketik.", ui.CUP,
+              ["Ketik nama, roaster, asal, atau rasa lalu Enter.",
+               "Atur minimal kecocokan jika hasil terlalu banyak atau sedikit.",
                "Tekan Detail, Simpan, atau Banding pada kartu."])
     query = st.text_input("Nama, roaster, asal, atau rasa", key="q", max_chars=60,
-                          placeholder="contoh: ethiopia, geisha, chocolate berry")
-    _, b = st.columns([3, 1])
+                          placeholder="contoh: ethiop, geisa, chocolat berry")
+    a, b = st.columns([3, 1])
+    threshold = a.slider("Minimal kecocokan (%)", 50, 95, key="q_threshold", step=5,
+                         help="Makin rendah, makin toleran terhadap salah ketik.")
     limit = b.selectbox("Hasil per halaman", [12, 24, 48], key="q_limit")
 
+    words = [w for w in re.findall(r"\w+", query.lower()) if len(w) >= 2]
     if not query.strip():
-        st.info("Ketik kata kunci lalu tekan Enter. Rasa yang tersedia: " + ", ".join(ALL_TAGS))
+        st.info("Ketik minimal 2 huruf lalu tekan Enter. Rasa yang tersedia: " + ", ".join(ALL_TAGS))
         return
-    if len(query.strip()) < 2:
-        st.warning("Kata kunci terlalu pendek. Ketik minimal 2 huruf.")
+    if not words:
+        st.warning("Kata kunci terlalu pendek atau hanya simbol. Ketik minimal 2 huruf.")
         return
 
-    found, meta = linear_search(records, query)
-    results, _ = merge_sort(found, key="rating", descending=True)
+    results, meta = fuzzy_search(records, query, threshold)
     inspector(f"{meta['algorithm']}: memeriksa {meta['total_scanned']:,}, cocok "
-              f"{meta['total_matched']:,}, {meta['time_ms']:.2f} ms")
+              f"{meta['total_matched']:,}, {meta['time_ms']} ms")
     if not results:
-        st.warning("Tidak ditemukan. Periksa ejaan (pencarian harus persis, misalnya 'chocolate'), "
-                   "atau kurangi jumlah kata.")
+        st.warning("Tidak ditemukan. Turunkan minimal kecocokan atau kurangi jumlah kata.")
         return
-    grid(paginate(results, "search", (query, limit), limit), "search")
+    grid(paginate(results, "search", (query, threshold, limit), limit), "search")
 
 
 def page_catalog():
@@ -575,7 +676,7 @@ def page_catalog():
         filtered, _ = merge_sort(filtered, key="rating", descending=True)
     items, meta_sort = merge_sort(filtered, key=key, descending=descending)
     inspector(f"BST range {meta_bst['range']}: {meta_bst['nodes_visited']}/{meta_bst['total_nodes']} node, "
-              f"{meta_bst['time_ms']:.2f} ms. Merge Sort: {meta_sort['total_items']:,} data, {meta_sort['time_ms']:.2f} ms")
+              f"{meta_bst['time_ms']} ms. Merge Sort: {meta_sort['total_items']:,} data, {meta_sort['time_ms']} ms")
 
     if not items:
         if without_price:
@@ -600,7 +701,7 @@ def page_explore():
         tree = build_origin_tree(records)
         inspector(f"Rekursif: {len(tree)} negara, {count_tree_leaves_recursive(tree):,} kopi")
         ordered, _ = merge_sort(
-            [{"name": k, "total": count_tree_leaves_recursive(v, 1)} for k, v in tree.items()], key="total")
+            [{"name": k, "total": count_tree_leaves_recursive(v)} for k, v in tree.items()], key="total")
         totals = {x["name"]: x["total"] for x in ordered}
         country = st.selectbox("Negara roaster (bukan asal biji)", list(totals),
                                format_func=lambda k: f"{k} ({totals[k]} kopi)")
@@ -627,7 +728,7 @@ def page_explore():
         start = a.selectbox("Kopi awal (bisa diketik untuk mencari)", list(BY_ID), format_func=label_of, key="chain_id")
         depth = b.slider("Panjang rantai (1 sampai 4)", 1, 4, key="chain_depth")
         chain, meta = find_similar_flavor_chain(records, start, depth)
-        inspector(f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, {meta['time_ms']:.2f} ms")
+        inspector(f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, {meta['time_ms']} ms")
         if meta["depth_reached"] < depth:
             st.warning(f"Rantai hanya mencapai level {meta['depth_reached']}.")
         for step in chain:
@@ -639,7 +740,7 @@ def page_explore():
         if st.session_state.get("target_note"):
             st.warning(st.session_state.target_note)
         found, coffees, meta = BST.find_closest_rating(st.session_state.target_rating)
-        inspector(f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node, {meta['time_ms']:.2f} ms")
+        inspector(f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node, {meta['time_ms']} ms")
         st.write(f"Rating terdekat: **{found}**")
         grid(paginate(coffees, "bst", found), "bst")
 
@@ -690,6 +791,7 @@ def page_compare():
     }), hide_index=True)
 
 
+
 # ============================ NAVIGASI ============================
 ui.inject_css()
 ui.navbar()
@@ -703,6 +805,8 @@ ui.scroll_top_on_change()
     "Rak Saya": page_shelf,
     "Bandingkan": page_compare,
 }[st.session_state.page]()
+
+
 
 st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
             unsafe_allow_html=True)
