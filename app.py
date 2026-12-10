@@ -487,7 +487,7 @@ def dashboard():
 
     ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
     top, meta = merge_sort(records, key="rating", descending=True)
-    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']} ms")
+    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']:.2f} ms")
     grid(top[:3], "top")
 
 
@@ -511,7 +511,7 @@ def page_search():
     found, meta = linear_search(records, query)
     results, _ = merge_sort(found, key="rating", descending=True)
     inspector(f"{meta['algorithm']}: memeriksa {meta['total_scanned']:,}, cocok "
-              f"{meta['total_matched']:,}, {meta['time_ms']} ms")
+              f"{meta['total_matched']:,}, {meta['time_ms']:.2f} ms")
     if not results:
         st.warning("Tidak ditemukan. Periksa ejaan (pencarian harus persis, misalnya 'chocolate'), "
                    "atau kurangi jumlah kata.")
@@ -575,7 +575,7 @@ def page_catalog():
         filtered, _ = merge_sort(filtered, key="rating", descending=True)
     items, meta_sort = merge_sort(filtered, key=key, descending=descending)
     inspector(f"BST range {meta_bst['range']}: {meta_bst['nodes_visited']}/{meta_bst['total_nodes']} node, "
-              f"{meta_bst['time_ms']} ms. Merge Sort: {meta_sort['total_items']:,} data, {meta_sort['time_ms']} ms")
+              f"{meta_bst['time_ms']:.2f} ms. Merge Sort: {meta_sort['total_items']:,} data, {meta_sort['time_ms']:.2f} ms")
 
     if not items:
         if without_price:
@@ -600,7 +600,7 @@ def page_explore():
         tree = build_origin_tree(records)
         inspector(f"Rekursif: {len(tree)} negara, {count_tree_leaves_recursive(tree):,} kopi")
         ordered, _ = merge_sort(
-            [{"name": k, "total": count_tree_leaves_recursive(v)} for k, v in tree.items()], key="total")
+            [{"name": k, "total": count_tree_leaves_recursive(v, 1)} for k, v in tree.items()], key="total")
         totals = {x["name"]: x["total"] for x in ordered}
         country = st.selectbox("Negara roaster (bukan asal biji)", list(totals),
                                format_func=lambda k: f"{k} ({totals[k]} kopi)")
@@ -627,7 +627,7 @@ def page_explore():
         start = a.selectbox("Kopi awal (bisa diketik untuk mencari)", list(BY_ID), format_func=label_of, key="chain_id")
         depth = b.slider("Panjang rantai (1 sampai 4)", 1, 4, key="chain_depth")
         chain, meta = find_similar_flavor_chain(records, start, depth)
-        inspector(f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, {meta['time_ms']} ms")
+        inspector(f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, {meta['time_ms']:.2f} ms")
         if meta["depth_reached"] < depth:
             st.warning(f"Rantai hanya mencapai level {meta['depth_reached']}.")
         for step in chain:
@@ -639,7 +639,7 @@ def page_explore():
         if st.session_state.get("target_note"):
             st.warning(st.session_state.target_note)
         found, coffees, meta = BST.find_closest_rating(st.session_state.target_rating)
-        inspector(f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node, {meta['time_ms']} ms")
+        inspector(f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node, {meta['time_ms']:.2f} ms")
         st.write(f"Rating terdekat: **{found}**")
         grid(paginate(coffees, "bst", found), "bst")
 
