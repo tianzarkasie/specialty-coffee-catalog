@@ -1,5 +1,6 @@
 """
-Algoritma untuk Koffee Craft.
+Algoritma untuk Koffee Craft, ditulis manual tanpa fungsi bawaan Python
+(tanpa len, sorted, max, min, sum, abs, set, str.lower, str.split, dll).
 
 1. Linear Search      : mencari kopi berdasarkan kata kunci
 2. Merge Sort         : mengurutkan data (rekursif, divide and conquer)
@@ -7,14 +8,108 @@ Algoritma untuk Koffee Craft.
 4. Binary Search Tree : mencari kopi berdasarkan rating
 
 Setiap fungsi mengembalikan (hasil, meta). Meta berisi info singkat untuk
-Algorithm Inspector, misalnya waktu proses.
+Algorithm Inspector. Modul time hanya dipakai untuk mencatat lama proses.
 """
 import time
 
 
+# ==============================================================================
+# 0. FUNGSI BANTU MANUAL
+# ==============================================================================
+
+def panjang(data):
+    """Pengganti len(): hitung isi list atau teks satu per satu."""
+    jumlah = 0
+    for _ in data:
+        jumlah += 1
+    return jumlah
+
+
+def selisih(a, b):
+    """Pengganti abs(a - b): jarak dua angka, selalu positif."""
+    if a > b:
+        return a - b
+    return b - a
+
+
+HURUF_BESAR = "ABCDEFGHIJKLMNOPQRSTUVWXYZÖŌŪ"
+HURUF_KECIL = "abcdefghijklmnopqrstuvwxyzöōū"
+PETA_HURUF = {}
+_i = 0
+while _i < panjang(HURUF_BESAR):
+    PETA_HURUF[HURUF_BESAR[_i]] = HURUF_KECIL[_i]
+    _i += 1
+
+
+def huruf_kecil(teks):
+    """Pengganti str.lower(): ganti setiap huruf besar dengan huruf kecilnya."""
+    hasil = ""
+    for karakter in teks:
+        if karakter in PETA_HURUF:
+            hasil += PETA_HURUF[karakter]
+        else:
+            hasil += karakter
+    return hasil
+
+
+def pecah(teks, pemisah):
+    """Pengganti str.split(): pecah teks setiap bertemu pemisah, buang potongan kosong."""
+    hasil = []
+    potongan = ""
+    for karakter in teks:
+        if karakter == pemisah:
+            if potongan != "":
+                hasil.append(potongan)
+            potongan = ""
+        else:
+            potongan += karakter
+    if potongan != "":
+        hasil.append(potongan)
+    return hasil
+
+
+def rapikan(teks):
+    """Pengganti str.strip(): buang spasi di awal dan akhir teks."""
+    awal, akhir = 0, panjang(teks)
+    while awal < akhir and teks[awal] == " ":
+        awal += 1
+    while akhir > awal and teks[akhir - 1] == " ":
+        akhir -= 1
+    return teks[awal:akhir]
+
+
+def mengandung(teks, kata):
+    """
+    Pengganti operator 'kata in teks':
+    geser kata di sepanjang teks dan cocokkan huruf demi huruf.
+    """
+    n, m = panjang(teks), panjang(kata)
+    posisi = 0
+    while posisi + m <= n:
+        cocok = True
+        j = 0
+        while j < m:
+            if teks[posisi + j] != kata[j]:
+                cocok = False
+                break
+            j += 1
+        if cocok:
+            return True
+        posisi += 1
+    return False
+
+
+def ada_di_list(daftar, nilai):
+    """Cek apakah nilai ada di dalam list, dengan memeriksa satu per satu."""
+    for isi in daftar:
+        if isi == nilai:
+            return True
+    return False
+
+
 def _ms_since(start):
-    """Selisih waktu dalam milidetik, untuk Algorithm Inspector."""
-    return round((time.perf_counter() - start) * 1000, 2)
+    """Lama proses dalam milidetik (untuk Algorithm Inspector)."""
+    return (time.perf_counter() - start) * 1000
 
 
 # ==============================================================================
@@ -25,19 +120,16 @@ def _ms_since(start):
 
 def linear_search(records, query):
     start = time.perf_counter()
-    words = query.lower().split()
+    kata_kunci = pecah(huruf_kecil(query), " ")
     results = []
 
     for coffee in records:
-        text = " ".join([
-            str(coffee["name"]), str(coffee["roaster"]),
-            str(coffee["origin_1"]), str(coffee["origin_2"]),
-            str(coffee["flavor_tags"]),
-        ]).lower()
-
+        teks = huruf_kecil(coffee["name"] + " " + coffee["roaster"] + " " +
+                           coffee["origin_1"] + " " + coffee["origin_2"] + " " +
+                           coffee["flavor_tags"])
         cocok = True
-        for word in words:
-            if word not in text:
+        for kata in kata_kunci:
+            if not mengandung(teks, kata):
                 cocok = False
                 break
         if cocok:
@@ -45,8 +137,8 @@ def linear_search(records, query):
 
     meta = {
         "algorithm": "Linear Search",
-        "total_scanned": len(records),
-        "total_matched": len(results),
+        "total_scanned": panjang(records),
+        "total_matched": panjang(results),
         "time_ms": _ms_since(start),
     }
     return results, meta
@@ -57,41 +149,61 @@ def linear_search(records, query):
 # ==============================================================================
 # Ide: bagi list jadi dua, urutkan masing-masing (memanggil diri sendiri),
 # lalu gabungkan dua list yang sudah urut.
+# Data disimpan sebagai pasangan [nilai_kunci, kopi] agar nilai kunci
+# (misalnya nama dalam huruf kecil) cukup disiapkan sekali.
 
-def _merge(left, right, key, descending):
+KUNCI_TEKS = ["name", "roaster"]   # kunci berupa teks: diurutkan tanpa beda huruf besar/kecil
+
+
+def _merge(kiri, kanan, descending):
     """Gabungkan dua list yang sudah urut menjadi satu list urut."""
     hasil = []
+    n_kiri, n_kanan = panjang(kiri), panjang(kanan)   # dihitung sekali saja
     i = j = 0
-    while i < len(left) and j < len(right):
-        a, b = left[i][key], right[j][key]
-        if isinstance(a, str):            # huruf besar/kecil dianggap sama
-            a, b = a.lower(), b.lower()
+    while i < n_kiri and j < n_kanan:
+        a, b = kiri[i][0], kanan[j][0]
         ambil_kiri = a >= b if descending else a <= b
         if ambil_kiri:
-            hasil.append(left[i])
+            hasil.append(kiri[i])
             i += 1
         else:
-            hasil.append(right[j])
+            hasil.append(kanan[j])
             j += 1
-    # sisa salah satu list langsung ditambahkan
-    return hasil + left[i:] + right[j:]
+    # sisa salah satu sisi langsung ditambahkan
+    while i < n_kiri:
+        hasil.append(kiri[i])
+        i += 1
+    while j < n_kanan:
+        hasil.append(kanan[j])
+        j += 1
+    return hasil
 
 
-def _merge_sort(data, key, descending):
-    if len(data) <= 1:                    # base case: 0 atau 1 data sudah urut
+def _merge_sort(data, descending):
+    n = panjang(data)
+    if n <= 1:                             # base case: 0 atau 1 data sudah urut
         return data
-    tengah = len(data) // 2
-    kiri = _merge_sort(data[:tengah], key, descending)
-    kanan = _merge_sort(data[tengah:], key, descending)
-    return _merge(kiri, kanan, key, descending)
+    tengah = n // 2
+    kiri = _merge_sort(data[:tengah], descending)
+    kanan = _merge_sort(data[tengah:], descending)
+    return _merge(kiri, kanan, descending)
 
 
 def merge_sort(records, key="rating", descending=True):
     start = time.perf_counter()
-    hasil = _merge_sort(list(records), key, descending)
+    pasangan = []
+    for item in records:
+        nilai = huruf_kecil(item[key]) if ada_di_list(KUNCI_TEKS, key) else item[key]
+        pasangan.append([nilai, item])
+
+    urut = _merge_sort(pasangan, descending)
+
+    hasil = []
+    for nilai, item in urut:
+        hasil.append(item)
     meta = {
         "algorithm": "Merge Sort",
-        "total_items": len(records),
+        "total_items": panjang(records),
         "time_ms": _ms_since(start),
     }
     return hasil, meta
@@ -118,23 +230,35 @@ def build_origin_tree(records):
     return tree
 
 
-def count_tree_leaves_recursive(node):
+def count_tree_leaves_recursive(node, level=0):
     """
     Hitung jumlah kopi di dalam pohon secara rekursif.
-    - Jika node berupa list (daun), jumlahnya = panjang list.
-    - Jika node berupa dict (cabang), jumlahkan hasil tiap anaknya.
+    level 0 = semua negara, level 1 = roaster dalam satu negara,
+    level 2 = daftar kopi milik satu roaster (daun).
     """
-    if isinstance(node, list):
-        return len(node)
+    if level == 2:                         # base case: daun, hitung isinya
+        return panjang(node)
     total = 0
-    for anak in node.values():
-        total += count_tree_leaves_recursive(anak)
+    for nama in node:                      # jumlahkan hasil tiap cabang
+        total += count_tree_leaves_recursive(node[nama], level + 1)
     return total
 
 
 def _tags(coffee):
-    """Ubah teks 'Chocolate, Floral' menjadi himpunan {'Chocolate', 'Floral'}."""
-    return set(t.strip() for t in str(coffee["flavor_tags"]).split(","))
+    """Ubah teks 'Chocolate, Floral' menjadi list ['Chocolate', 'Floral']."""
+    hasil = []
+    for tag in pecah(coffee["flavor_tags"], ","):
+        hasil.append(rapikan(tag))
+    return hasil
+
+
+def _jumlah_tag_sama(tags_a, tags_b):
+    """Hitung berapa tag yang ada di kedua list."""
+    jumlah = 0
+    for tag in tags_a:
+        if ada_di_list(tags_b, tag):
+            jumlah += 1
+    return jumlah
 
 
 def _rantai_rekursif(records, current, sisa, rantai):
@@ -147,16 +271,20 @@ def _rantai_rekursif(records, current, sisa, rantai):
     if sisa == 0:
         return rantai
 
-    nama_dipakai = [c["name"] for c in rantai]
+    nama_dipakai = []
+    for c in rantai:
+        nama_dipakai.append(c["name"])
+
+    tags_current = _tags(current)
     terbaik, jumlah_sama_terbaik = None, 0
     for coffee in records:
-        if coffee["name"] in nama_dipakai:
+        if ada_di_list(nama_dipakai, coffee["name"]):
             continue
-        jumlah_sama = len(_tags(current) & _tags(coffee))
+        jumlah_sama = _jumlah_tag_sama(tags_current, _tags(coffee))
         if jumlah_sama > jumlah_sama_terbaik:
             terbaik, jumlah_sama_terbaik = coffee, jumlah_sama
 
-    if terbaik is None:                        # tidak ada kopi yang mirip
+    if terbaik is None:                    # tidak ada kopi yang mirip
         return rantai
     return _rantai_rekursif(records, terbaik, sisa - 1, rantai + [terbaik])
 
@@ -164,14 +292,23 @@ def _rantai_rekursif(records, current, sisa, rantai):
 def find_similar_flavor_chain(records, start_coffee_id, max_depth=3):
     """Rekomendasi berantai: kopi awal -> paling mirip -> paling mirip lagi, dst."""
     start = time.perf_counter()
-    kopi_awal = next(c for c in records if c["coffee_id"] == start_coffee_id)
+    kopi_awal = None
+    for c in records:                      # cari kopi awal (linear search)
+        if c["coffee_id"] == start_coffee_id:
+            kopi_awal = c
+            break
+
     rantai = _rantai_rekursif(records, kopi_awal, max_depth, [kopi_awal])
 
-    chain = [{"level": i, "coffee": c} for i, c in enumerate(rantai)]
+    chain = []
+    level = 0
+    for c in rantai:
+        chain.append({"level": level, "coffee": c})
+        level += 1
     meta = {
         "algorithm": "Rekursif (Rantai Rasa)",
-        "depth_reached": len(rantai) - 1,
-        "nodes_visited": len(rantai),
+        "depth_reached": panjang(rantai) - 1,
+        "nodes_visited": panjang(rantai),
         "time_ms": _ms_since(start),
     }
     return chain, meta
@@ -197,7 +334,7 @@ class RatingBST:
         self.total_nodes = 0
 
     def insert(self, coffee):
-        rating = int(coffee["rating"])
+        rating = coffee["rating"]
         if self.root is None:
             self.root = BSTNode(rating, coffee)
             self.total_nodes += 1
@@ -236,7 +373,8 @@ class RatingBST:
             if node.rating > min_rating:       # kiri mungkin masih masuk rentang
                 telusuri(node.left)
             if min_rating <= node.rating <= max_rating:
-                hasil.extend(node.coffees)
+                for coffee in node.coffees:
+                    hasil.append(coffee)
             if node.rating < max_rating:       # kanan mungkin masih masuk rentang
                 telusuri(node.right)
 
@@ -259,11 +397,14 @@ class RatingBST:
 
         while node is not None:
             dikunjungi += 1
-            if abs(node.rating - target) < abs(terdekat.rating - target):
+            if selisih(node.rating, target) < selisih(terdekat.rating, target):
                 terdekat = node
             if target == node.rating:
                 break
-            node = node.left if target < node.rating else node.right
+            if target < node.rating:
+                node = node.left
+            else:
+                node = node.right
 
         meta = {
             "algorithm": "BST Search",
