@@ -456,3 +456,16 @@ class TestRealDatasetIntegration(unittest.TestCase):
         self.assertEqual(len(c_compat), 4)
         self.assertEqual(len({s["coffee"]["coffee_id"] for s in c_fast}), 4)
         self.assertEqual([s["coffee"]["coffee_id"] for s in c_fast], [s["coffee"]["coffee_id"] for s in c_compat])
+
+    def test_ecdf_percentile_vs_brute_force_real_data(self):
+        sorted_ratings = sorted(float(c["rating"]) for c in self.records)
+        sorted_prices = sorted(float(c["100g_USD"]) for c in self.records)
+        n = len(self.records)
+        for target_r in (84.0, 90.0, 93.0, 95.0, 98.0):
+            got_r, _ = alg.ecdf_percentile(sorted_ratings, target_r)
+            expected_r = (sum(1 for x in sorted_ratings if x <= target_r) / n) * 100.0
+            self.assertAlmostEqual(got_r, expected_r, places=9)
+        for target_p in (0.17, 4.94, 5.88, 10.0, 132.28):
+            got_p, _ = alg.ecdf_percentile(sorted_prices, target_p)
+            expected_p = (sum(1 for x in sorted_prices if x <= target_p) / n) * 100.0
+            self.assertAlmostEqual(got_p, expected_p, places=9)

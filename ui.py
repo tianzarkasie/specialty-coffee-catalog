@@ -652,7 +652,7 @@ input:focus-visible,
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
-  gap: 6px !important;
+  gap: 4px !important;
 }
 
 [class*="st-key-card_"] [data-testid="stColumn"] {
@@ -663,9 +663,10 @@ input:focus-visible,
 
 [class*="st-key-card_"] [data-testid="stHorizontalBlock"] button {
   width: 100% !important;
-  padding: 6px 8px !important;
-  font-size: 0.82rem !important;
+  padding: 5px 2px !important;
+  font-size: 0.76rem !important;
   min-height: 36px !important;
+  white-space: nowrap !important;
 }
 
 /* Pagination alignment */
@@ -683,10 +684,16 @@ input:focus-visible,
 
 [class*="st-key-pager_"] [data-testid="stColumn"]:last-child,
 [class*="st-key-pager_"] [data-testid="stColumn"]:last-child [data-testid="stVerticalBlock"],
+[class*="st-key-pager_"] [data-testid="stColumn"]:last-child [data-testid="stElementContainer"],
+[class*="st-key-pager_"] [data-testid="stColumn"]:last-child [data-testid="stLayoutWrapper"] {
+  display: flex !important;
+  justify-content: flex-end !important;
+  width: 100% !important;
+}
+
 [class*="st-key-pager_"] [data-testid="stColumn"]:last-child [data-testid="stButton"] {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
+  width: auto !important;
+  margin-left: auto !important;
 }
 
 /* Editorial Transparency Rows (zero horizontal clipping) */
