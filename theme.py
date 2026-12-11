@@ -1,100 +1,120 @@
-# theme.py
+"""Tema visual Plotly untuk Koffee Craft (Roasted Parchment & Botanical Moss)."""
 import plotly.graph_objects as go
 import plotly.io as pio
-import streamlit as st
 
-# Warna dan font disamakan dengan ui.py
-BG_CREAM   = "#F8F2EA"   # latar halaman
-CARD       = "#FFFDF9"   # latar kartu
-DARK_BROWN = "#2A1810"   # judul, teks utama
-MID_BROWN  = "#6E5949"   # teks sekunder
-CARAMEL    = "#C4773B"   # warna aksen utama
-GRID       = "#E9DCCB"   # garis grid
+# Palet 6 warna utama (selaras dengan .streamlit/config.toml dan ui.py)
+BG_CANVAS = "#F6F1E9"
+CARD = "#FFFDF9"
+ESPRESSO = "#1D140F"
+STONE = "#6B5B4E"
+MOSS = "#2C4A34"
+COPPER = "#B36228"
 
-COFFEE_COLORWAY = ["#C4773B", "#2A1810", "#8B5A3C", "#E3B58A", "#5A3825", "#B89A82"]
+CREAM = "#F6F1E9"
+SOFT = "#CFC3B6"
+MOSS_LIGHT = "#8FB89B"
+COPPER_LIGHT = "#DFA163"
+
+GRID_LIGHT = "rgba(29, 20, 15, 0.14)"
+GRID_DARK = "rgba(246, 241, 233, 0.12)"
+
+LIGHT_COLORWAY = ["#B36228", "#2C4A34", "#6E3B1E", "#C98A4B", "#4B6E54", "#8A6F5A"]
+DARK_COLORWAY = ["#DFA163", "#8FB89B", "#F6F1E9", "#C4753A", "#B7D0BE", "#B9A594"]
 
 ROAST_COLORS = {
-    "Light": "#E3B58A",
-    "Medium-Light": "#C4773B",
-    "Medium": "#8B5A3C",
-    "Medium-Dark": "#5A3825",
-    "Dark": "#2A1810",
+    "Light": "#D9B68C",
+    "Medium-Light": "#C98A4B",
+    "Medium": "#A45B2A",
+    "Medium-Dark": "#6E3B1E",
+    "Dark": "#3A2116",
 }
 
-# Warna khusus chart di panel dashboard yang gelap
-DARK_BG   = "#1E0F08"
-CREAM     = "#F6E7D2"
-SOFT      = "#CDB9A2"
-ACCENT    = "#E0A266"
-GRID_DARK = "rgba(246,231,210,.14)"
-DARK_COLORWAY = ["#E0A266", "#F6E7D2", "#C4773B", "#F2D9B3", "#9A5A32", "#B89A82"]
 ROAST_COLORS_DARK = {
-    "Light": "#F2D9B3",
-    "Medium-Light": "#E0A266",
-    "Medium": "#C4773B",
-    "Medium-Dark": "#9A5A32",
-    "Dark": "#6E4026",
+    "Light": "#EBD3B4",
+    "Medium-Light": "#DFA163",
+    "Medium": "#C4753A",
+    "Medium-Dark": "#9A5428",
+    "Dark": "#734026",
 }
 
-FONT_BODY = "Plus Jakarta Sans, sans-serif"
-FONT_HEAD = "Playfair Display, serif"
+FONT_BODY = "DM Sans, sans-serif"
+FONT_HEAD = "Fraunces, serif"
+FONT_MONO = "JetBrains Mono, monospace"
 
 
-def apply_coffee_theme(fig, title=None, height=300):
-    """Tema chart untuk panel gelap. Judul bawaan px dipertahankan kalau title tidak diisi."""
-    text = title or (fig.layout.title.text if fig.layout.title else None)
-    fig.update_layout(
-        title=dict(text=text, x=0, font=dict(family=FONT_HEAD, size=18, color=CREAM)),
+def apply_dark_theme(fig, title=None, height=320):
+    """Tema chart untuk band Dashboard gelap (#1D140F)."""
+    text = title or (fig.layout.title.text if fig.layout.title and fig.layout.title.text else None)
+    layout_kwargs = dict(
         font=dict(family=FONT_BODY, size=12, color=SOFT),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         colorway=DARK_COLORWAY,
         height=height,
-        margin=dict(l=10, r=10, t=50 if text else 20, b=10),
-        legend=dict(font=dict(color=CREAM)),
-        hoverlabel=dict(bgcolor=CREAM, font=dict(color=DARK_BROWN, family=FONT_BODY)),
+        margin=dict(l=12, r=12, t=52 if text else 24, b=16),
+        legend=dict(font=dict(family=FONT_BODY, color=CREAM)),
+        hoverlabel=dict(bgcolor=CARD, bordercolor=COPPER, font=dict(color=ESPRESSO, family=FONT_BODY)),
     )
-    fig.update_xaxes(showgrid=False, linecolor=GRID_DARK, tickfont=dict(color=SOFT),
-                     title_font=dict(color=SOFT))
-    fig.update_yaxes(gridcolor=GRID_DARK, zerolinecolor=GRID_DARK, linecolor=GRID_DARK,
-                     tickfont=dict(color=SOFT), title_font=dict(color=SOFT))
+    if text:
+        layout_kwargs["title"] = dict(text=text, x=0, font=dict(family=FONT_HEAD, size=18, color=CREAM))
+    fig.update_layout(**layout_kwargs)
+    fig.update_xaxes(
+        showgrid=False,
+        linecolor=GRID_DARK,
+        tickfont=dict(family=FONT_MONO, size=11, color=SOFT),
+        title_font=dict(family=FONT_BODY, color=SOFT),
+    )
+    fig.update_yaxes(
+        gridcolor=GRID_DARK,
+        zerolinecolor=GRID_DARK,
+        linecolor=GRID_DARK,
+        tickfont=dict(family=FONT_MONO, size=11, color=SOFT),
+        title_font=dict(family=FONT_BODY, color=SOFT),
+    )
     return fig
 
 
-def show(fig, height=300):
-    """Tampilkan chart Plotly dengan tema kopi."""
-    st.plotly_chart(apply_coffee_theme(fig, height=height))
+def apply_light_theme(fig, title=None, height=350):
+    """Tema chart untuk permukaan terang (#FFFDF9 / #F6F1E9), seperti Radar Detail & Bandingkan."""
+    text = title or (fig.layout.title.text if fig.layout.title and fig.layout.title.text else None)
+    layout_kwargs = dict(
+        font=dict(family=FONT_BODY, size=12, color=STONE),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        colorway=LIGHT_COLORWAY,
+        height=height,
+        margin=dict(l=36, r=36, t=44 if text else 28, b=48),
+        legend=dict(font=dict(family=FONT_BODY, color=ESPRESSO)),
+        hoverlabel=dict(bgcolor=ESPRESSO, bordercolor=COPPER, font=dict(color=CARD, family=FONT_BODY)),
+        polar=dict(
+            bgcolor="rgba(255,253,249,0.5)",
+            radialaxis=dict(
+                range=[0, 10],
+                gridcolor=GRID_LIGHT,
+                linecolor=GRID_LIGHT,
+                tickfont=dict(family=FONT_MONO, size=10, color=STONE),
+            ),
+            angularaxis=dict(
+                gridcolor=GRID_LIGHT,
+                linecolor=GRID_LIGHT,
+                tickfont=dict(family=FONT_BODY, size=12, color=ESPRESSO),
+            ),
+        ),
+    )
+    if text:
+        layout_kwargs["title"] = dict(text=text, x=0, font=dict(family=FONT_HEAD, size=18, color=ESPRESSO))
+    fig.update_layout(**layout_kwargs)
+    return fig
 
 
-def inject_dashboard_css():
-    """Tema untuk st.metric dan st.tabs (versi terang, dipakai di luar panel gelap)."""
-    st.markdown("""
-    <style>
-    [data-testid="stMetric"] {
-        background: #FFFDF9;
-        border: 1px solid #E9DCCB;
-        border-radius: 16px;
-        padding: 14px 18px;
-    }
-    [data-testid="stMetricLabel"] p { color: #6E5949; }
-    [data-testid="stMetricValue"] {
-        color: #2A1810;
-        font-family: "Playfair Display", serif;
-    }
-    .stTabs [data-baseweb="tab"] { color: #6E5949; }
-    .stTabs [aria-selected="true"] { color: #C4773B; }
-    .stTabs [data-baseweb="tab-highlight"] { background-color: #C4773B; }
-    </style>
-    """, unsafe_allow_html=True)
+apply_coffee_theme = apply_dark_theme
 
-
-# Template default (untuk chart di luar dashboard, mis. radar)
-pio.templates["coffee"] = go.layout.Template(
+pio.templates["koffee_light"] = go.layout.Template(
     layout=dict(
-        font=dict(family=FONT_BODY, color=MID_BROWN),
-        colorway=COFFEE_COLORWAY,
+        font=dict(family=FONT_BODY, color=STONE),
+        colorway=LIGHT_COLORWAY,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
     )
 )
-pio.templates.default = "coffee"
+pio.templates.default = "koffee_light"

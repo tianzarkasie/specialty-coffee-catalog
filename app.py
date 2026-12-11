@@ -6,6 +6,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+import theme
 import ui
 from algorithms import (
     HashTable,
@@ -42,14 +43,14 @@ from analytics import (
     compute_taste_profiles,
 )
 
-# Paksa tema terang dari kode, agar tetap terbaca walau browser memakai mode gelap.
+# Paksa tema terang agar tetap terbaca walau browser memakai mode gelap.
 try:
     for _opt, _val in {
         "theme.base": "light",
-        "theme.primaryColor": "#C4773B",
-        "theme.backgroundColor": "#F8F2EA",
-        "theme.secondaryBackgroundColor": "#EFE4D6",
-        "theme.textColor": "#2A1810",
+        "theme.primaryColor": "#B36228",
+        "theme.backgroundColor": "#F6F1E9",
+        "theme.secondaryBackgroundColor": "#EDE5D9",
+        "theme.textColor": "#1D140F",
     }.items():
         st._config.set_option(_opt, _val)
 except Exception:
@@ -197,9 +198,18 @@ for key, value in DEFAULTS.items():
 
 
 # ============================ HELPER ============================
+def _safe_text(val, fallback=""):
+    if val is None or val != val:
+        return fallback
+    bersih = rapikan(str(val))
+    if bersih == "":
+        return fallback
+    return bersih
+
+
 def esc(text):
     """Cegah '$' dan simbol markdown pada data merusak tampilan."""
-    return re.sub(r"([\\`*_\[\]$#<>~|])", r"\\\1", str(text))
+    return re.sub(r"([\\`*_\[\]$#<>~|])", r"\\\1", _safe_text(text))
 
 
 def money(value):
@@ -207,19 +217,10 @@ def money(value):
 
 
 def agtron(value):
-    value = float(value)
-    return str(int(value)) if 0 < value <= 150 else "tidak valid"
-
-
-def dots(value):
-    return "●" * int(value) + "○" * (5 - int(value))
-
-
-def taste_line(c):
-    bagian = []
-    for key, label in TASTES:
-        bagian.append(f"{label} {dots(c[key])}")
-    return "   ".join(bagian)
+    if value is None or value != value:
+        return "tidak valid"
+    val = float(value)
+    return str(int(val)) if 0 < val <= 150 else "tidak valid"
 
 
 def get_coffee(cid):
@@ -251,14 +252,14 @@ def toggle_compare(cid):
             removed = items.pop(0)
             old_c = get_coffee(removed)
             old_name = old_c["name"] if old_c is not None else f"#{removed}"
-            st.toast(f"Slot penuh. '{old_name}' diganti.")
+            st.toast(f"Slot banding penuh. '{old_name}' diganti.")
         items.append(cid)
     st.session_state.compare_ids = items
 
 
 def inspector(text):
     if st.session_state.get("inspector", True):
-        st.info(f"Algorithm Inspector: {text}")
+        ui.inspector_strip(text)
 
 
 def reset_filters():
@@ -274,10 +275,10 @@ def fix_price():
     new_high = potong_nilai(high, P_MIN, P_MAX)
     notes = []
     if (new_low, new_high) != (low, high):
-        notes.append(f"Harga di luar data, disesuaikan ke rentang {money(P_MIN)} sampai {money(P_MAX)}.")
+        notes.append(f"Harga di luar batas data disesuaikan ke rentang {money(P_MIN)} sampai {money(P_MAX)}.")
     if new_low > new_high:
         new_low, new_high = new_high, new_low
-        notes.append("Harga minimum lebih besar dari maksimum, jadi keduanya ditukar.")
+        notes.append("Harga minimum lebih besar dari maksimum, jadi nilainya ditukar.")
     st.session_state.f_pmin, st.session_state.f_pmax = new_low, new_high
     st.session_state.price_note = " ".join(notes)
 
@@ -286,13 +287,13 @@ def fix_target():
     value = st.session_state.target_rating
     fixed = int(potong_nilai(int(value), R_MIN, R_MAX))
     st.session_state.target_note = (
-        f"Rating {value} tidak ada di data, dipakai {fixed}." if fixed != value else ""
+        f"Rating {value} di luar rentang data, disesuaikan ke {fixed}." if fixed != value else ""
     )
     st.session_state.target_rating = fixed
 
 
 def paginate(items, key, signature, per_page=PER_PAGE):
-    """Pagination dengan tombol, sehingga nomor halaman tidak bisa salah diisi."""
+    """Pagination dengan tombol agar nomor halaman tidak bisa salah diisi."""
     total_items = panjang(items)
     total_pages = nilai_maks(1, bulatkan_atas(total_items / per_page))
     if st.session_state.get(f"{key}_sig") != signature:
@@ -303,10 +304,11 @@ def paginate(items, key, signature, per_page=PER_PAGE):
     def go_to(n):
         st.session_state[f"{key}_page"] = n
 
-    left, mid, right = st.columns([1, 3, 1])
-    left.button("Sebelumnya", key=f"{key}_prev", disabled=page <= 1, on_click=go_to, args=(page - 1,))
-    mid.write(f"{total_items:,} data, halaman {page} dari {total_pages}")
-    right.button("Berikutnya", key=f"{key}_next", disabled=page >= total_pages, on_click=go_to, args=(page + 1,))
+    with st.container(key=f"pager_{key}"):
+        left, mid, right = st.columns([1, 3, 1])
+        left.button("Sebelumnya", key=f"{key}_prev", disabled=page <= 1, on_click=go_to, args=(page - 1,))
+        mid.write(f"{total_items:,} kopi, halaman {page} dari {total_pages}")
+        right.button("Berikutnya", key=f"{key}_next", disabled=page >= total_pages, on_click=go_to, args=(page + 1,))
     return items[(page - 1) * per_page : page * per_page]
 
 
@@ -348,14 +350,13 @@ def radar(coffees, axes):
                 r=values + values[:1],
                 theta=labels + labels[:1],
                 fill="toself",
-                name=c["name"],
+                name=_safe_text(c.get("name"), "Kopi"),
             )
         )
+    fig = theme.apply_light_theme(fig, height=340)
     fig.update_layout(
-        polar=dict(radialaxis=dict(range=[0, 10])),
-        height=360,
         showlegend=panjang(coffees) > 1,
-        legend=dict(orientation="h"),
+        legend=dict(orientation="h", y=-0.12),
     )
     return fig
 
@@ -386,42 +387,51 @@ def show_detail(cid):
     pct_rating, meta_ecdf_r = ecdf_percentile(ENGINE.sorted_ratings, float(c["rating"]))
     pct_price, meta_ecdf_p = ecdf_percentile(ENGINE.sorted_prices, float(c["100g_USD"]))
 
-    st.subheader(esc(c["name"]))
-    st.caption(esc(f"{c['roaster']} | {c['location']}, {c['loc_country']} | {c['review_date']}"))
+    st.subheader(esc(_safe_text(c.get("name"), "Kopi tanpa nama")))
+    st.caption(
+        esc(
+            f"{_safe_text(c.get('roaster'), '-')} · "
+            f"{_safe_text(c.get('location'), '-')}, {_safe_text(c.get('loc_country'), '-')} · "
+            f"{_safe_text(c.get('review_date'), '-')}"
+        )
+    )
+
     a, b, d = st.columns(3)
     a.metric("Rating", f"{c['rating']}/100")
     b.metric("Harga / 100g", f"${c['100g_USD']:.2f}")
-    d.metric("Roast", c["roast"])
+    d.metric("Roast", _safe_text(c.get("roast"), "-"))
 
-    st.caption(
-        f"Persentil ECDF: Rating >= {pct_rating:.1f}% koleksi | "
-        f"Harga lebih hemat dari {100.0 - pct_price:.1f}% koleksi"
-    )
+    ui.ecdf_banner(pct_rating, pct_price)
     inspector(
-        f"Hash O(1) lookup ID #{cid}. ECDF Binary Search: {meta_ecdf_r['steps']} + "
+        f"Hash O(1) lookup ID #{cid} | ECDF Binary Search: {meta_ecdf_r['steps']} + "
         f"{meta_ecdf_p['steps']} langkah pada {meta_ecdf_r['total_items']:,} data"
     )
 
     left, right = st.columns(2)
     with left:
-        ui.photo(ui.coffee_image(c["roast"], cid))
+        ui.photo(ui.coffee_image(_safe_text(c.get("roast"), "Medium"), cid))
         st.plotly_chart(radar([c], radar_axes([c])))
     with right:
-        st.write(f"**Asal biji:** {esc(c['origin_1'])}, {esc(c['origin_2'])}")
-        st.write(f"**Sajian:** {c['serving_type']}")
-        st.write(f"**Cocok dengan susu:** {'Ya' if c['is_milk_friendly'] else 'Tidak'}")
-        st.write(f"**Rekomendasi seduh:** {c['brew_method']}")
-        st.write(f"**Rasa:** {esc(c['flavor_tags'])}")
-        for key, label in TASTES:
-            st.write(f"**{label}:** {dots(c[key])} {TASTE_LEVELS[c[key]]}")
-        st.caption("Asam dari skor juri; pahit dan manis estimasi dari sangrai, Agtron, dan catatan rasa.")
-        st.write(f"**Agtron (biji / bubuk):** {agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}")
+        o1 = _safe_text(c.get("origin_1"))
+        o2 = _safe_text(c.get("origin_2"))
+        origin_joined = f"{o1}, {o2}" if (o1 != "" and o2 != "") else (o1 or o2 or "Tidak tercatat")
+        ui.spec_table([
+            ("Asal biji", origin_joined),
+            ("Jenis sajian", _safe_text(c.get("serving_type"), "-")),
+            ("Cocok dengan susu", "Ya" if c.get("is_milk_friendly") else "Tidak"),
+            ("Rekomendasi seduh", _safe_text(c.get("brew_method"), "-")),
+            ("Tag rasa", _safe_text(c.get("flavor_tags"), "Tidak tercatat")),
+            ("Agtron (biji / bubuk)", f"{agtron(c.get('agtron_whole'))} / {agtron(c.get('agtron_ground'))}"),
+        ])
+        st.markdown("**Profil rasa (skala 1 sampai 5)**")
+        st.markdown(ui.taste_bars_html(c), unsafe_allow_html=True)
+        st.caption("Asam memakai skor juri (jika tersedia), sangrai, dan catatan rasa; pahit dan manis adalah estimasi.")
 
-    st.write(f"**Ringkasan:** {esc(c['desc_3'])}")
+    st.write(f"**Ringkasan:** {esc(_safe_text(c.get('desc_3'), 'Ringkasan ulasan belum tersedia.'))}")
     with st.expander("Catatan rasa", expanded=True):
-        st.write(esc(c["desc_1"]))
+        st.write(esc(_safe_text(c.get("desc_1"), "Catatan rasa tidak tersedia.")))
     with st.expander("Cerita kebun dan roaster"):
-        st.write(esc(c["desc_2"]))
+        st.write(esc(_safe_text(c.get("desc_2"), "Cerita kebun tidak tersedia.")))
 
     x, y = st.columns(2)
     saved = ada_di_list(st.session_state.wishlist, cid)
@@ -447,13 +457,7 @@ def show_detail(cid):
 def card(c, prefix):
     cid = int(c["coffee_id"])
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
-        ui.photo(ui.coffee_image(c["roast"], cid))
-        st.markdown(f"**{esc(c['name'])}**")
-        st.caption(esc(f"{c['roaster']} | {c['origin_2']}"))
-        st.write(f"Rating {c['rating']} | {money(c['100g_USD'])} / 100g")
-        st.caption(esc(f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"))
-        st.markdown(f"<div class='taste'>{taste_line(c)}</div>", unsafe_allow_html=True)
-        st.write(esc(c["desc_3"]))
+        st.markdown(ui.cupping_card_html(c), unsafe_allow_html=True)
         a, b, d = st.columns(3)
         if a.button("Detail", key=f"{prefix}_d_{cid}"):
             show_detail(cid)
@@ -490,31 +494,31 @@ FEATURES = [
         "Cari Kopi",
         "Cari Kopi",
         ui.CUP,
-        "Ketik nama, roaster, asal, atau rasa secara eksak, dilengkapi quick-filter instan berbasis Hash Index.",
+        "Cari nama kopi, roaster, asal biji, atau tag rasa dengan Linear Search dan quick-filter Hash Index.",
     ),
     (
         "Katalog",
         "Katalog",
         ui.TOOLS,
-        "Saring berdasarkan roast, rasa, harga, rating, dan tahun memakai AVL Tree, Binary Search, dan Hash Index.",
+        "Saring koleksi berdasarkan tingkat sangrai, rasa, harga, rating, dan tahun memakai AVL Tree dan Binary Search.",
     ),
     (
         "Jelajah",
         "Jelajah",
         ui.BREWING,
-        "Telusuri pohon negara roaster, ikuti rantai rasa rekursif, atau cari rating terdekat di AVL Tree.",
+        "Telusuri pohon negara roaster, ikuti rantai rasa rekursif, atau cari kopi dengan rating terdekat.",
     ),
     (
         "Rak Saya",
         "Rak Saya",
         ui.LATTES,
-        "Kumpulkan kopi favorit dengan lookup O(1), urutkan cepat dengan Insertion Sort, lalu unduh sebagai CSV.",
+        "Simpan kopi pilihan, urutkan dengan Insertion Sort, lalu ekspor daftar sebagai file CSV.",
     ),
     (
         "Bandingkan",
         "Bandingkan",
         ui.CHEERS,
-        "Pilih dua kopi berdampingan dan cek grafik radar, persentil ECDF, harga, rating, serta asalnya.",
+        "Letakkan dua kopi berdampingan untuk membandingkan radar sensorik, persentil ECDF, harga, dan asalnya.",
     ),
 ]
 ROAST_NOTES = {
@@ -543,37 +547,74 @@ def dashboard():
     audit = ENGINE.audit
     agg = ENGINE.aggregates
 
+    ui.section(
+        "Dashboard koleksi",
+        "Ringkasan 2.032 ulasan kopi spesialti: sebaran sangrai, hubungan harga dan skor, serta profil rasa per kategori.",
+        "data",
+    )
+
     a, b, c, d = st.columns(4)
     a.metric("Total kopi", f"{audit['total_records']:,}")
     b.metric("Roaster / Negara", f"{audit['unique_roasters']} / {audit['unique_countries']}")
     c.metric("Rata-rata rating", f"{audit['rating']['mean']:.2f}")
     d.metric("Rata-rata harga / 100g", f"${audit['price']['mean']:.2f}")
     st.caption(
-        f"Rentang data: rating {R_MIN} sampai {R_MAX} (median {audit['rating']['median']:.0f}), "
+        f"Rentang rating {R_MIN} sampai {R_MAX} (median {audit['rating']['median']:.0f}), "
         f"harga {money(P_MIN)} sampai {money(P_MAX)} per 100g (median {money(audit['price']['median'])}), "
-        f"tahun {Y_MIN} sampai {Y_MAX}."
+        f"tahun ulasan {Y_MIN} sampai {Y_MAX}."
     )
     inspector(
         f"{ENGINE.agg_meta['algorithm']}: agregasi {ENGINE.agg_meta['total_items']:,} kopi "
         f"dalam {ENGINE.agg_meta['time_ms']:.2f} ms"
     )
 
-    t1, t2, t3 = st.tabs(["Ringkasan", "Harga vs Kualitas", "Profil Rasa"])
+    t1, t2, t3 = st.tabs(["Ringkasan", "Harga dan Kualitas", "Profil Rasa"])
     with t1:
         left, right = st.columns(2)
         roast_df = pd.DataFrame(agg["roast_distribution"])
         roast_df.columns = ["Roast", "Jumlah"]
-        left.plotly_chart(px.bar(roast_df, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast"))
+        fig_roast = px.bar(
+            roast_df,
+            x="Roast",
+            y="Jumlah",
+            text="Jumlah",
+            color="Roast",
+            color_discrete_map=theme.ROAST_COLORS_DARK,
+            title="Distribusi tingkat sangrai",
+        )
+        fig_roast.update_layout(showlegend=False)
+        left.plotly_chart(theme.apply_dark_theme(fig_roast, height=300))
 
         serving_df = pd.DataFrame(agg["serving_distribution"])
         serving_df.columns = ["Sajian", "Jumlah"]
-        right.plotly_chart(px.pie(serving_df, names="Sajian", values="Jumlah", hole=0.55, title="Jenis sajian"))
+        fig_serv = px.pie(
+            serving_df,
+            names="Sajian",
+            values="Jumlah",
+            hole=0.58,
+            title="Komposisi jenis sajian",
+        )
+        right.plotly_chart(theme.apply_dark_theme(fig_serv, height=300))
 
         trend_df = pd.DataFrame(agg["yearly_trend"])
-        trend_df.columns = ["review_year", "rating", "jumlah"]
+        trend_df.columns = ["Tahun", "Rata-rata rating", "Jumlah ulasan"]
         left, right = st.columns(2)
-        left.plotly_chart(px.line(trend_df, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun"))
-        right.plotly_chart(px.bar(trend_df, x="review_year", y="jumlah", title="Jumlah ulasan per tahun"))
+        fig_rate = px.line(
+            trend_df,
+            x="Tahun",
+            y="Rata-rata rating",
+            markers=True,
+            title="Rata-rata rating per tahun",
+        )
+        left.plotly_chart(theme.apply_dark_theme(fig_rate, height=285))
+
+        fig_vol = px.bar(
+            trend_df,
+            x="Tahun",
+            y="Jumlah ulasan",
+            title="Jumlah ulasan per tahun",
+        )
+        right.plotly_chart(theme.apply_dark_theme(fig_vol, height=285))
 
     with t2:
         scatter_rows = []
@@ -586,48 +627,50 @@ def dashboard():
                 "roaster": item["roaster"],
             })
         scatter_df = pd.DataFrame(scatter_rows)
-        st.plotly_chart(
-            px.scatter(
-                scatter_df,
-                x="100g_USD",
-                y="rating",
-                color="roast",
-                log_x=True,
-                hover_data=["name", "roaster"],
-                title="Harga per 100g (skala log) vs rating",
-            )
+        fig_scatter = px.scatter(
+            scatter_df,
+            x="100g_USD",
+            y="rating",
+            color="roast",
+            category_orders={"roast": ROAST_ORDER},
+            color_discrete_map=theme.ROAST_COLORS_DARK,
+            log_x=True,
+            hover_data=["name", "roaster"],
+            title="Harga per 100g (skala log) terhadap rating",
         )
+        st.plotly_chart(theme.apply_dark_theme(fig_scatter, height=340))
+
         corr_rows = []
         for row in agg["price_correlations"]:
-            corr_rows.append({"skor": row["metric"], "korelasi": round(row["correlation"], 2)})
-        st.write("Korelasi Pearson manual harga dengan skor (0 = tidak berhubungan, 1 = sangat searah):")
+            corr_rows.append({"Atribut": row["metric"], "Korelasi Pearson": round(row["correlation"], 2)})
+        st.write("Korelasi Pearson manual antara harga dan skor sensorik (0 berarti tidak berkorelasi, 1 berarti searah):")
         st.dataframe(pd.DataFrame(corr_rows), hide_index=True)
 
     with t3:
-        def _round_sensory_table(rows, label_col):
+        def _round_sensory_table(rows, label_col, header_name):
             formatted = []
             for r in rows:
-                out = {label_col: r[label_col]}
+                out = {header_name: r[label_col]}
                 for col in SENSORY_COLS:
                     out[col] = round(r[col], 2) if r[col] is not None else None
                 formatted.append(out)
             return pd.DataFrame(formatted)
 
-        st.write("**Per tingkat sangrai**")
-        st.dataframe(_round_sensory_table(agg["sensory_by_roast"], "roast"), hide_index=True)
-        st.write("**Per jenis sajian**")
-        st.dataframe(_round_sensory_table(agg["sensory_by_serving"], "serving_type"), hide_index=True)
-        st.caption("Sel kosong berarti atribut tersebut tidak dinilai (nilai mentah = 0 diabaikan secara eksplisit).")
+        st.write("**Rata-rata skor sensorik per tingkat sangrai**")
+        st.dataframe(_round_sensory_table(agg["sensory_by_roast"], "roast", "Roast"), hide_index=True)
+        st.write("**Rata-rata skor sensorik per jenis sajian**")
+        st.dataframe(_round_sensory_table(agg["sensory_by_serving"], "serving_type", "Sajian"), hide_index=True)
+        st.caption("Sel kosong menandakan atribut tersebut tidak dinilai juri pada kategori itu (nilai mentah 0 dikeluarkan dari rata-rata).")
 
         taste_rows = []
         for r in agg["taste_by_roast"]:
             taste_rows.append({
-                "roast": r["roast"],
+                "Roast": r["roast"],
                 "Asam": round(r["asam"], 2),
                 "Pahit": round(r["pahit"], 2),
                 "Manis": round(r["manis"], 2),
             })
-        st.write("**Rata-rata skor asam, pahit, manis per tingkat sangrai (1 sampai 5)**")
+        st.write("**Rata-rata profil asam, pahit, manis per tingkat sangrai (1 sampai 5)**")
         st.dataframe(pd.DataFrame(taste_rows), hide_index=True)
 
 
@@ -638,150 +681,142 @@ def transparency_section():
     tag_stats = ENGINE.tag_index.stats()
     avl_stats = ENGINE.rating_avl.stats()
 
-    t1, t2, t3 = st.tabs(["Audit Kualitas Data", "Formula Profil Rasa", "Peta & Metrik 5 Algoritma PSDA"])
-    with t1:
-        st.write(
-            "Sumber dataset: **Coffee Review Specialty Coffee Archive** "
-            f"(`data/processed/coffees_clean_full.csv`, {audit['total_records']:,} ulasan tahun {Y_MIN}–{Y_MAX}). "
-            "Seluruh statistik di bawah dihitung dalam 1 pass manual memakai **Welford Running Mean/Std** dan **Quickselect**."
+    with st.container(key="transparency_panel"):
+        st.markdown(
+            "<div class='transparency-head'>"
+            "<span class='transparency-badge'>DATA TRANSPARENCY</span>"
+            f"<span class='transparency-note'>Sumber: Coffee Review Archive ({Y_MIN} sampai {Y_MAX}, {audit['total_records']:,} entri terverifikasi)</span>"
+            "</div>",
+            unsafe_allow_html=True,
         )
-        stat_rows = [
-            {
-                "Metrik": "Rating (0-100)",
-                "Min": f"{audit['rating']['min']:.0f}",
-                "Q1": f"{audit['rating']['q1']:.2f}",
-                "Median": f"{audit['rating']['median']:.2f}",
-                "Q3": f"{audit['rating']['q3']:.2f}",
-                "P90": f"{audit['rating']['p90']:.2f}",
-                "Max": f"{audit['rating']['max']:.0f}",
-                "Mean ± Std (Welford)": f"{audit['rating']['mean']:.2f} ± {audit['rating']['std']:.2f}",
-            },
-            {
-                "Metrik": "Harga / 100g (USD)",
-                "Min": f"${audit['price']['min']:.2f}",
-                "Q1": f"${audit['price']['q1']:.2f}",
-                "Median": f"${audit['price']['median']:.2f}",
-                "Q3": f"${audit['price']['q3']:.2f}",
-                "P90": f"${audit['price']['p90']:.2f}",
-                "Max": f"${audit['price']['max']:.2f}",
-                "Mean ± Std (Welford)": f"${audit['price']['mean']:.2f} ± ${audit['price']['std']:.2f}",
-            },
-        ]
-        st.dataframe(pd.DataFrame(stat_rows), hide_index=True)
 
-        audit_rows = [
-            {
-                "Pemeriksaan": "Skor Acid Juri (Black / Filter)",
-                "Terisi / Valid": f"{comp['black_with_acid']:,} / {comp['black_total']:,}",
-                "Catatan": "Sajian With Milk / Espresso umumnya tidak dinilai acidity (nilai 0).",
-            },
-            {
-                "Pemeriksaan": "Skor With Milk Juri (Espresso / Susu)",
-                "Terisi / Valid": f"{comp['milk_with_score']:,} / {comp['milk_total']:,}",
-                "Catatan": "Nilai 0 dikeluarkan dari rata-rata agar skor tidak terdistorsi.",
-            },
-            {
-                "Pemeriksaan": "Agtron Whole Bean (0 < x <= 150)",
-                "Terisi / Valid": f"{comp['agtron_whole_valid']:,} / {audit['total_records']:,}",
-                "Catatan": f"{comp['agtron_whole_invalid']} entri di luar rentang valid ditandai 'tidak valid'.",
-            },
-            {
-                "Pemeriksaan": "Agtron Ground (30 <= x <= 110)",
-                "Terisi / Valid": f"{comp['agtron_ground_in_formula_range']:,} / {audit['total_records']:,}",
-                "Catatan": "Dipakai sebagai sinyal objektif warna sangrai pada estimasi pahit.",
-            },
-            {
-                "Pemeriksaan": "Kelengkapan Catatan Rasa (desc_1)",
-                "Terisi / Valid": f"{audit['total_records'] - comp['missing_desc_count']:,} / {audit['total_records']:,}",
-                "Catatan": f"{comp['missing_desc_count']} ulasan tanpa deskripsi.",
-            },
-        ]
-        st.dataframe(pd.DataFrame(audit_rows), hide_index=True)
-        inspector(f"{ENGINE.audit_meta['algorithm']}: {ENGINE.audit_meta['time_ms']:.2f} ms")
-
-    with t2:
-        st.write(
-            "Kolom **Asam** memadukan skor juri, tingkat sangrai, dan catatan rasa; sedangkan **Pahit** dan **Manis** "
-            "adalah **estimasi transparan** (bukan skor juri langsung) yang diubah ke skala 1–5 melalui "
-            "*average percentile rank* manual berbasis **Merge Sort**."
-        )
-        formula_rows = []
-        for doc in audit["taste_formula_docs"]:
-            formula_rows.append({
-                "Dimensi": doc["dimensi"],
-                "Sumber Data": doc["sumber"],
-                "Rumus": doc["rumus"],
-                "Catatan": doc["catatan"],
-            })
-        st.dataframe(pd.DataFrame(formula_rows), hide_index=True)
-
-    with t3:
-        psda_rows = [
-            {
-                "Materi PSDA": "1. Recursion",
-                "Struktur / Algoritma": "GeneralTree Traversal & Rantai Rasa Rekursif",
-                "Pemakaian di Website": "Jelajah -> Pohon Roaster & Rantai Rasa; Merge Sort & AVL",
-                "Metrik Aktual": f"{ENGINE.origin_leaf_count:,} daun di {panjang(ENGINE.country_summaries)} negara",
-            },
-            {
-                "Materi PSDA": "2. Sorting",
-                "Struktur / Algoritma": "Merge Sort (stabil), Insertion Sort, Quickselect (LCG)",
-                "Pemakaian di Website": "Urut Katalog, urut Rak Saya, median/Q1/Q3/P90",
-                "Metrik Aktual": f"Taste rank + sort stabil O(n log n); Quickselect O(n)",
-            },
-            {
-                "Materi PSDA": "3. Searching",
-                "Struktur / Algoritma": "Linear Search, Binary Range Search, ECDF Percentile",
-                "Pemakaian di Website": "Cari Kopi, filter harga/tahun Katalog, badge persentil Detail",
-                "Metrik Aktual": f"O(log n) pada {ENGINE.audit['total_records']:,} data terurut (~11 langkah)",
-            },
-            {
-                "Materi PSDA": "4. Hashing",
-                "Struktur / Algoritma": "HashTable (Separate Chaining + Horner) & InvertedHashIndex",
-                "Pemakaian di Website": "Lookup ID O(1), quick-filter Cari, filter Katalog, Dashboard",
-                "Metrik Aktual": (
-                    f"ID table m={id_stats['capacity']}, α={id_stats['load_factor']:.2f}, "
-                    f"collision={id_stats['collisions']}; Tag index {tag_stats['size']} tag"
+        t1, t2, t3 = st.tabs([
+            "(01) Audit Kualitas Data",
+            "(02) Formula Profil Rasa",
+            "(03) Peta dan Metrik 5 Algoritma PSDA",
+        ])
+        with t1:
+            st.write(
+                f"Seluruh angka ringkasan dihitung satu kali dalam satu pass manual atas {audit['total_records']:,} "
+                "catatan memakai Welford Running Mean/Std dan Quickselect."
+            )
+            stat_rows = [
+                (
+                    "Rating (0 sampai 100)",
+                    f"Min {audit['rating']['min']:.0f} | Q1 {audit['rating']['q1']:.2f} | Med {audit['rating']['median']:.2f} | Q3 {audit['rating']['q3']:.2f} | P90 {audit['rating']['p90']:.2f} | Max {audit['rating']['max']:.0f}",
+                    f"Welford Mean {audit['rating']['mean']:.2f} (Std {audit['rating']['std']:.2f})",
                 ),
-            },
-            {
-                "Materi PSDA": "5. Trees",
-                "Struktur / Algoritma": "RatingAVLTree (LL/RR/LR/RL), BinaryHeap Top-K, GeneralTreeNode",
-                "Pemakaian di Website": "Range/closest rating AVL, Top-3 & Best Value Heap, Pohon Roaster",
-                "Metrik Aktual": (
-                    f"AVL height={avl_stats['height']} ({avl_stats['total_nodes']} node, "
-                    f"{avl_stats['total_rotations']} rotasi); Heap Top-3 {ENGINE.top_rated_meta['sifts']} sifts"
+                (
+                    "Harga / 100g (USD)",
+                    f"Min ${audit['price']['min']:.2f} | Q1 ${audit['price']['q1']:.2f} | Med ${audit['price']['median']:.2f} | Q3 ${audit['price']['q3']:.2f} | P90 ${audit['price']['p90']:.2f} | Max ${audit['price']['max']:.2f}",
+                    f"Welford Mean ${audit['price']['mean']:.2f} (Std ${audit['price']['std']:.2f})",
                 ),
-            },
-        ]
-        st.dataframe(pd.DataFrame(psda_rows), hide_index=True)
+            ]
+            ui.editorial_list(stat_rows)
+
+            audit_rows = [
+                (
+                    "Skor Acid juri (Black / Filter)",
+                    f"{comp['black_with_acid']:,} / {comp['black_total']:,}",
+                    "Sajian With Milk / Espresso tidak dinilai acidity oleh juri (bernilai 0).",
+                ),
+                (
+                    "Skor With Milk juri (Espresso / Susu)",
+                    f"{comp['milk_with_score']:,} / {comp['milk_total']:,}",
+                    "Nilai 0 dikeluarkan dari perhitungan rata-rata kelompok.",
+                ),
+                (
+                    "Agtron biji utuh (0 < x <= 150)",
+                    f"{comp['agtron_whole_valid']:,} / {audit['total_records']:,}",
+                    f"{comp['agtron_whole_invalid']} entri di luar batas wajar ditandai sebagai tidak valid.",
+                ),
+                (
+                    "Agtron bubuk (30 <= x <= 110)",
+                    f"{comp['agtron_ground_in_formula_range']:,} / {audit['total_records']:,}",
+                    "Dipakai sebagai sinyal tingkat sangrai pada estimasi pahit.",
+                ),
+                (
+                    "Kelengkapan catatan rasa (desc_1)",
+                    f"{audit['total_records'] - comp['missing_desc_count']:,} / {audit['total_records']:,}",
+                    f"{comp['missing_desc_count']} ulasan tidak memiliki catatan rasa.",
+                ),
+            ]
+            ui.editorial_list(audit_rows)
+            inspector(f"{ENGINE.audit_meta['algorithm']}: {ENGINE.audit_meta['time_ms']:.2f} ms")
+
+        with t2:
+            st.write(
+                "Kolom Asam menggabungkan skor juri, tingkat sangrai, dan catatan rasa. "
+                "Kolom Pahit dan Manis diestimasi dari sangrai, Agtron, dan kata kunci karena tidak tersedia di data asli, "
+                "lalu seluruh skor mentah diubah menjadi skala 1 sampai 5 memakai Merge Sort."
+            )
+            formula_rows = []
+            for doc in audit["taste_formula_docs"]:
+                formula_rows.append((
+                    f"{doc['dimensi']} ({doc['sumber']})",
+                    doc["rumus"],
+                    doc["catatan"],
+                ))
+            ui.editorial_list(formula_rows)
+
+        with t3:
+            psda_rows = [
+                (
+                    "1. Recursion (GeneralTree & Rantai Rasa)",
+                    f"{ENGINE.origin_leaf_count:,} daun di {panjang(ENGINE.country_summaries)} negara",
+                    "Dipakai di Jelajah (Pohon Roaster, Rantai Rasa Rekursif), Merge Sort, dan AVL.",
+                ),
+                (
+                    "2. Sorting (Merge Sort, Insertion Sort, Quickselect)",
+                    "Merge Sort O(n log n) | Quickselect O(n)",
+                    "Dipakai untuk urut Katalog, urut Rak Saya, serta hitung median, Q1, Q3, dan P90.",
+                ),
+                (
+                    "3. Searching (Linear, Binary Range, ECDF)",
+                    f"O(log n) pada {ENGINE.audit['total_records']:,} data (~11 langkah)",
+                    "Dipakai di Cari Kopi, filter harga/tahun Katalog, dan persentil ECDF Detail/Bandingkan.",
+                ),
+                (
+                    "4. Hashing (HashTable & InvertedHashIndex)",
+                    f"ID m={id_stats['capacity']}, load={id_stats['load_factor']:.2f}, collision={id_stats['collisions']} | {tag_stats['size']} tag",
+                    "Dipakai untuk lookup ID O(1), quick-filter Cari Kopi, filter Katalog, dan Dashboard.",
+                ),
+                (
+                    "5. Trees (AVL Tree, BinaryHeap, GeneralTree)",
+                    f"AVL h={avl_stats['height']} ({avl_stats['total_nodes']} node, {avl_stats['total_rotations']} rotasi) | Heap {ENGINE.top_rated_meta['sifts']} sifts",
+                    "Dipakai untuk filter/cari rating AVL, Top-3 & Best Value Heap, dan Pohon Roaster.",
+                ),
+            ]
+            ui.editorial_list(psda_rows)
 
 
 def page_home():
     audit = ENGINE.audit
     with st.container(key="hero"):
         st.markdown(
-            "<div class='hero-ghost'>SPECIALTY</div>"
-            f"<div class='hero-kicker'>Arsip ulasan kopi spesialti {Y_MIN} - {Y_MAX}</div>"
-            "<div class='hero-title'>Temukan kopi<br>yang pas di lidahmu.</div>"
-            f"<div class='hero-sub'>{audit['total_records']:,} ulasan dengan profil rasa, harga, dan cerita asalnya. "
-            "Cari, saring, dan bandingkan dalam satu tempat.</div>",
+            "<div class='hero-title'>Temukan kopi yang pas di lidahmu.</div>"
+            f"<div class='hero-sub'>Arsip {audit['total_records']:,} ulasan kopi spesialti ({Y_MIN} sampai {Y_MAX}) "
+            "lengkap dengan profil rasa, harga per 100g, cerita asal biji, dan mesin algoritma PSDA manual tanpa pustaka analitik.</div>",
             unsafe_allow_html=True,
         )
         with st.container(horizontal=True):
             st.button("Cari kopi sekarang", type="primary", on_click=ui.go, args=("Cari Kopi",), key="hero_search")
-            st.button("Lihat katalog", on_click=ui.go, args=("Katalog",), key="hero_catalog")
+            st.button("Buka katalog", on_click=ui.go, args=("Katalog",), key="hero_catalog")
         st.markdown(
             "<div class='hero-stats'>"
-            f"<div><b>{audit['total_records']:,}</b>kopi</div>"
-            f"<div><b>{audit['unique_roasters']}</b>roaster</div>"
-            f"<div><b>{audit['unique_countries']}</b>negara roaster</div>"
-            f"<div><b>{audit['rating']['mean']:.2f}</b>rata-rata rating</div></div>"
-            "<a class='scroll-cue' href='#fitur' target='_self'>Scroll ke bawah ↓</a>",
+            f"<div class='hero-stat-item'><span class='hero-stat-val'>{audit['total_records']:,}</span>"
+            "<span class='hero-stat-label'>ulasan kopi terverifikasi</span></div>"
+            f"<div class='hero-stat-item'><span class='hero-stat-val'>{audit['unique_roasters']}</span>"
+            "<span class='hero-stat-label'>roaster tercatat</span></div>"
+            f"<div class='hero-stat-item'><span class='hero-stat-val'>{audit['unique_countries']}</span>"
+            "<span class='hero-stat-label'>negara roaster</span></div>"
+            f"<div class='hero-stat-item'><span class='hero-stat-val'>{audit['rating']['mean']:.2f}</span>"
+            "<span class='hero-stat-label'>rata-rata rating</span></div>"
+            "</div>",
             unsafe_allow_html=True,
         )
 
-    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, pilih sesuai kebutuhanmu.", "fitur")
+    ui.section("Apa yang bisa kamu lakukan", "Lima alat untuk mencari, menyaring, dan membandingkan kopi.")
     for start in (0, 3):
         cols = st.columns(3)
         i = 0
@@ -792,28 +827,29 @@ def page_home():
                 with cols[i], st.container(border=True, key=f"feat_{idx}"):
                     ui.photo(ui.img(image, 600))
                     st.markdown(
-                        f"<div class='feat-title'>{title}</div><div class='feat-text'>{text}</div>",
+                        f"<div class='feat-title'>{ui.html_esc(title)}</div>"
+                        f"<div class='feat-text'>{ui.html_esc(text)}</div>",
                         unsafe_allow_html=True,
                     )
                     st.button(f"Buka {title}", key=f"go_{page}", on_click=ui.go, args=(page,))
             i += 1
 
-    ui.section("Pilih tingkat sangrai", "Klik untuk langsung membuka katalog dengan roast tersebut.")
+    ui.section("Pilih tingkat sangrai", "Klik salah satu untuk membuka katalog dengan filter roast tersebut.")
     roast_cols = st.columns(5)
     idx = 0
     while idx < panjang(ROAST_ORDER):
         roast = ROAST_ORDER[idx]
         with roast_cols[idx]:
-            ui.photo(ui.img(ROAST_NOTES[roast], 400))
+            ui.roast_preview_photo(ui.img(ROAST_NOTES[roast], 400))
             total = panjang(ENGINE.roast_index.get(roast, []))
             st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
         idx += 1
 
-    ui.section("Pilih selera", "Langsung tampilkan kopi yang rasa ini paling menonjol.")
+    ui.section("Pilih karakter rasa", "Tampilkan kopi dengan karakter rasa berikut paling menonjol (skor 4 sampai 5).")
     taste_cards = [
-        ("asam", "Asam", "Segar dan cerah, seperti buah dan citrus."),
-        ("pahit", "Pahit", "Tegas dan pekat, seperti cokelat hitam."),
-        ("manis", "Manis", "Lembut, seperti madu dan karamel."),
+        ("asam", "Asam", "Cerah dan segar seperti buah atau citrus."),
+        ("pahit", "Pahit", "Tegas dan pekat seperti cokelat hitam."),
+        ("manis", "Manis", "Lembut seperti madu, karamel, atau gula merah."),
     ]
     taste_cols = st.columns(3)
     idx = 0
@@ -821,21 +857,22 @@ def page_home():
         key, label, text = taste_cards[idx]
         with taste_cols[idx], st.container(border=True, key=f"feat_taste_{key}"):
             st.markdown(
-                f"<div class='feat-title'>Suka {huruf_kecil(label)}</div><div class='taste-text'>{text}</div>",
+                f"<div class='feat-title'>Suka {huruf_kecil(label)}</div>"
+                f"<div class='taste-text'>{ui.html_esc(text)}</div>",
                 unsafe_allow_html=True,
             )
             st.button(
-                f"Kopi paling {huruf_kecil(label)} ({ENGINE.taste_high_counts.get(key, 0)})",
+                f"Lihat kopi {huruf_kecil(label)} ({ENGINE.taste_high_counts.get(key, 0)})",
                 key=f"taste_{key}",
                 on_click=open_taste,
                 args=(label,),
             )
         idx += 1
 
-    ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
-    dashboard()
+    with st.container(key="dash"):
+        dashboard()
 
-    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi (diambil dengan Binary Heap Top-K).")
+    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi yang diambil memakai Binary Heap Top-K.")
     inspector(
         f"{ENGINE.top_rated_meta['algorithm']}: k={ENGINE.top_rated_meta['k']} dari "
         f"{ENGINE.top_rated_meta['total_items']:,} data ({ENGINE.top_rated_meta['sifts']} sifts, "
@@ -843,7 +880,7 @@ def page_home():
     )
     grid(ENGINE.top_rated, "top")
 
-    ui.section("Best value", "Tiga kopi dengan rasio rating per USD tertinggi (Binary Heap Top-K).")
+    ui.section("Nilai terbaik per harga", "Tiga kopi dengan rasio rating per USD tertinggi (Binary Heap Top-K).")
     inspector(
         f"{ENGINE.best_value_meta['algorithm']} (Rating/USD): k={ENGINE.best_value_meta['k']} dari "
         f"{ENGINE.best_value_meta['total_items']:,} data ({ENGINE.best_value_meta['sifts']} sifts, "
@@ -852,8 +889,8 @@ def page_home():
     grid(ENGINE.best_value, "val")
 
     ui.section(
-        "Transparansi data & metodologi",
-        "Sumber data, audit kelengkapan, rumus estimasi rasa, dan peta 5 algoritma PSDA.",
+        "Transparansi data dan metodologi",
+        "Asal dataset, pemeriksaan kelengkapan entri, rumus profil rasa, serta metrik kelima struktur data PSDA.",
         "transparansi",
     )
     transparency_section()
@@ -862,12 +899,12 @@ def page_home():
 def page_search():
     ui.banner(
         "Cari Kopi",
-        "Cari berdasarkan nama, roaster, asal, atau rasa.",
+        "Cari berdasarkan nama, roaster, asal biji, atau tag rasa.",
         ui.CUP,
         [
-            "Ketik kata kunci dan/atau pilih quick-filter Hash Index di bawah.",
-            "Semua kata kunci harus ada pada kopi (Linear Search), lalu diurutkan Merge Sort.",
-            "Tekan Detail, Simpan, atau Banding pada kartu.",
+            "Ketik kata kunci dan atau pilih quick-filter Hash Index.",
+            "Pencarian mencocokkan semua kata secara eksak (Linear Search), lalu mengurutkan hasil dengan Merge Sort.",
+            "Buka Detail, Simpan ke Rak, atau pilih Banding pada kartu kopi.",
         ],
     )
     query = st.text_input(
@@ -885,7 +922,7 @@ def page_search():
     has_quick = panjang(q_roast) > 0 or panjang(q_tags) > 0
 
     if clean_q == "" and not has_quick:
-        st.info("Ketik kata kunci atau pilih quick-filter di atas. Rasa yang tersedia: " + ", ".join(ENGINE.all_tags))
+        st.info("Ketik kata kunci atau pilih quick-filter di atas. Tag rasa yang tersedia: " + ", ".join(ENGINE.all_tags))
         return
     if clean_q != "" and panjang(clean_q) < 2:
         st.warning("Kata kunci terlalu pendek. Ketik minimal 2 huruf.")
@@ -917,8 +954,8 @@ def page_search():
 
     if panjang(results) == 0:
         st.warning(
-            "Tidak ditemukan. Periksa ejaan (pencarian harus persis, misalnya 'chocolate'), "
-            "atau kurangi kata kunci/quick-filter."
+            "Tidak ada kopi yang cocok. Periksa ejaan kata kunci (pencarian bersifat eksak, misal 'chocolate') "
+            "atau kurangi kombinasi filter."
         )
         return
     grid(paginate(results, "search", (clean_q, str(q_roast), str(q_tags), limit), limit), "search")
@@ -927,29 +964,29 @@ def page_search():
 def page_catalog():
     ui.banner(
         "Katalog",
-        "Saring seluruh koleksi sesuai selera dan anggaran.",
+        "Saring seluruh koleksi kopi sesuai selera dan anggaran.",
         ui.TOOLS,
         [
-            "Isi filter yang kamu perlukan, termasuk selera asam, pahit, atau manis.",
-            "Pilih urutan: rating, harga, nama, atau tahun.",
-            "Tekan Reset filter untuk mulai dari awal.",
+            "Atur filter roast, tag rasa, rating, tahun, atau rentang harga.",
+            "Pilih urutan berdasarkan rating, harga, nama, tahun, atau karakter rasa.",
+            "Tekan Reset filter kapan saja untuk mengembalikan semua pilihan.",
         ],
     )
     s = st.session_state
     taste_labels = [label for _, label in TASTES]
 
-    with st.expander("Filter", expanded=True):
-        st.caption("Pilihan yang dikosongkan berarti semua.")
+    with st.expander("Filter katalog", expanded=True):
+        st.caption("Kolom yang dibiarkan kosong berarti semua nilai diikutkan.")
         a, b, c = st.columns(3)
         a.multiselect("Roast", ROAST_ORDER, key="f_roast")
         b.multiselect("Metode seduh", ENGINE.brews, key="f_brew")
         c.multiselect("Negara roaster", ENGINE.countries, key="f_country")
         a, b, c = st.columns(3)
         a.multiselect("Rasa (harus punya semua)", ENGINE.all_tags, key="f_tags")
-        b.multiselect("Suka rasa (skor 4-5)", taste_labels, key="f_like", help="Hanya kopi yang rasa ini tinggi.")
+        b.multiselect("Suka rasa (skor 4 sampai 5)", taste_labels, key="f_like", help="Menampilkan kopi dengan skor rasa tinggi.")
         c.radio("Jenis sajian", SERVING, key="f_serving")
         a, _, _ = st.columns(3)
-        a.multiselect("Hindari rasa (skor 1-2)", taste_labels, key="f_avoid", help="Hanya kopi yang rasa ini rendah.")
+        a.multiselect("Hindari rasa (skor 1 sampai 2)", taste_labels, key="f_avoid", help="Menampilkan kopi dengan skor rasa rendah.")
         a, b = st.columns(2)
         a.slider(f"Rating ({R_MIN} sampai {R_MAX})", R_MIN, R_MAX, key="f_rating")
         b.slider(f"Tahun review ({Y_MIN} sampai {Y_MAX})", Y_MIN, Y_MAX, key="f_year")
@@ -958,20 +995,17 @@ def page_catalog():
         b.number_input("Harga maksimum (USD / 100g)", step=1.0, format="%.2f", key="f_pmax", on_change=fix_price)
         c.selectbox("Urutkan", list(SORTS), key="f_sort")
         st.caption(
-            f"Harga yang tersedia: {money(P_MIN)} sampai {money(P_MAX)}. "
+            f"Rentang harga di data: {money(P_MIN)} sampai {money(P_MAX)}. "
             f"90% kopi berada di bawah {money(ENGINE.audit['price']['p90'])}."
         )
         if s.get("price_note"):
             st.warning(s.price_note)
         st.button("Reset filter", on_click=reset_filters)
 
-    # 1. Trees (AVL Range Query untuk Rating)
     rating_pool, meta_avl = ENGINE.rating_avl.range_query(*s.f_rating)
-    # 2. Searching (Binary Range Search untuk Tahun & Harga)
     year_pool, meta_year = binary_range_search(ENGINE.year_pairs, s.f_year[0], s.f_year[1])
     price_pool, meta_price = binary_range_search(ENGINE.price_pairs, s.f_pmin, s.f_pmax)
 
-    # 3. Hashing (InvertedHashIndex untuk kategori & multi-tag)
     pools = [rating_pool, year_pool]
     if panjang(s.f_roast) > 0:
         pools.append(_union_index_buckets(ENGINE.roast_index, s.f_roast))
@@ -986,7 +1020,6 @@ def page_catalog():
 
     base_candidates, meta_hash = hash_intersect(pools)
 
-    # Cek konflik Suka vs Hindari secara manual
     clash = []
     for item in s.f_like:
         if ada_di_list(s.f_avoid, item):
@@ -1019,7 +1052,6 @@ def page_catalog():
 
     filtered, meta_price_join = hash_intersect([without_price, price_pool])
 
-    # 4. Sorting (Merge Sort stabil)
     sort_key, descending = SORTS[s.f_sort]
     is_taste_sort = sort_key == "asam" or sort_key == "pahit" or sort_key == "manis"
     if is_taste_sort:
@@ -1029,7 +1061,7 @@ def page_catalog():
     inspector(
         f"AVL range {meta_avl['range']} ({meta_avl['nodes_visited']}/{meta_avl['total_nodes']} node, h={meta_avl['tree_height']}, {meta_avl['time_ms']:.2f} ms) | "
         f"Binary Search tahun & harga ({meta_year['steps']}+{meta_price['steps']} langkah) | "
-        f"Hash Intersection ({meta_hash['matched']:,} -> {meta_price_join['matched']:,}) | "
+        f"Hash Intersection ({meta_hash['matched']:,} ke {meta_price_join['matched']:,}) | "
         f"Merge Sort ({meta_sort['total_items']:,} data, {meta_sort['time_ms']:.2f} ms)"
     )
 
@@ -1042,11 +1074,11 @@ def page_catalog():
                 p_low = nilai_min(p_low, val)
                 p_high = nilai_maks(p_high, val)
             st.warning(
-                f"Tidak ada di rentang harga itu. Dengan filter lain, harga yang tersedia "
-                f"{money(p_low)} sampai {money(p_high)}."
+                f"Tidak ada kopi pada rentang harga ini. Untuk kombinasi filter lain yang aktif, "
+                f"harga yang tersedia berkisar {money(p_low)} sampai {money(p_high)}."
             )
         else:
-            st.warning("Kombinasi filter ini tidak punya data. Kurangi salah satu filter atau tekan Reset.")
+            st.warning("Kombinasi filter saat ini tidak memiliki data. Kurangi salah satu filter atau tekan Reset filter.")
         return
 
     signature = tuple(str(s[k]) for k in FILTER_DEFAULTS)
@@ -1056,12 +1088,12 @@ def page_catalog():
 def page_explore():
     ui.banner(
         "Jelajah",
-        "Tiga cara menemukan kopi tanpa tahu namanya.",
+        "Tiga cara menelusuri koleksi tanpa harus hafal nama kopinya.",
         ui.BREWING,
         [
-            "Pohon Roaster: pilih negara, lalu buka nama roaster.",
-            "Rantai Rasa: pilih satu kopi, dapatkan yang mirip secara berantai.",
-            "Rating Terdekat: masukkan angka rating yang kamu cari di AVL Tree.",
+            "Pohon Roaster: pilih negara roaster lalu buka daftar kopinya secara bertingkat.",
+            "Rantai Rasa: pilih satu kopi awal untuk melihat rekomendasi berantai yang mirip.",
+            "Rating Terdekat: masukkan angka rating sasaran pada AVL Tree.",
         ],
     )
     t1, t2, t3 = st.tabs(["Pohon Roaster", "Rantai Rasa", "Cari Rating Terdekat"])
@@ -1073,7 +1105,7 @@ def page_explore():
         )
         country_names = [s["name"] for s in ENGINE.country_summaries]
         country = st.selectbox(
-            "Negara roaster (bukan asal biji)",
+            "Negara roaster (lokasi roaster, bukan negara asal biji)",
             country_names,
             format_func=lambda k: f"{k} ({ENGINE.country_summary_table.get(k)['coffee_count']} kopi)",
         )
@@ -1102,7 +1134,7 @@ def page_explore():
 
     with t2:
         a, b = st.columns([3, 1])
-        start = a.selectbox("Kopi awal (bisa diketik untuk mencari)", ENGINE.all_ids, format_func=label_of, key="chain_id")
+        start = a.selectbox("Kopi awal (ketik untuk mencari)", ENGINE.all_ids, format_func=label_of, key="chain_id")
         depth = b.slider("Panjang rantai (1 sampai 4)", 1, 4, key="chain_depth")
         chain, meta = find_similar_flavor_chain(
             ENGINE.records,
@@ -1116,7 +1148,7 @@ def page_explore():
             f"{meta['candidates_checked']} kandidat via Hash Index ({meta['time_ms']:.2f} ms)"
         )
         if meta["depth_reached"] < depth:
-            st.warning(f"Rantai hanya mencapai level {meta['depth_reached']}.")
+            st.warning(f"Tidak ada lagi kopi bertag serupa di luar yang sudah dipilih; rantai berhenti di level {meta['depth_reached']}.")
         for step in chain:
             st.caption("Kopi awal" if step["level"] == 0 else f"Level {step['level']}")
             card(step["coffee"], f"chain{step['level']}")
@@ -1130,24 +1162,24 @@ def page_explore():
             f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node "
             f"(tinggi AVL={meta['tree_height']}, rotasi={meta['total_rotations']}), {meta['time_ms']:.2f} ms"
         )
-        st.write(f"Rating terdekat: **{found}**")
+        st.write(f"Rating terdekat yang ditemukan: **{found}** ({panjang(coffees)} kopi)")
         grid(paginate(coffees, "bst", found), "bst")
 
 
 def page_shelf():
     ui.banner(
         "Rak Saya",
-        "Daftar kopi favoritmu.",
+        "Daftar kopi favorit yang kamu simpan selama sesi ini.",
         ui.LATTES,
         [
-            "Tekan Simpan pada kartu kopi mana pun.",
-            "Urutkan koleksi rak dengan Insertion Sort atau ekspor ke CSV.",
-            "Tekan Tersimpan untuk mengeluarkannya.",
+            "Tekan Simpan pada kartu kopi mana pun untuk menambahkannya.",
+            "Urutkan isi rak dengan Insertion Sort atau unduh sebagai file CSV.",
+            "Tekan Tersimpan untuk mengeluarkan kopi dari rak.",
         ],
     )
     ids = st.session_state.wishlist
     if panjang(ids) == 0:
-        st.info("Rak masih kosong. Tekan Simpan pada kartu kopi.")
+        st.info("Rak masih kosong. Simpan kopi dari halaman Beranda, Cari Kopi, atau Katalog agar muncul di sini.")
         st.button("Buka Katalog", type="primary", on_click=ui.go, args=("Katalog",))
         return
 
@@ -1158,7 +1190,7 @@ def page_shelf():
             coffees.append(c)
 
     a, b = st.columns([2, 1])
-    a.caption("Rak tersimpan selama sesi ini saja (lookup ID O(1) via HashTable).")
+    a.caption("Rak tersimpan selama sesi aktif ini (lookup ID O(1) lewat HashTable).")
     shelf_sort = b.selectbox("Urutkan Rak (Insertion Sort)", list(SHELF_SORTS), key="shelf_sort")
 
     sort_spec = SHELF_SORTS[shelf_sort]
@@ -1179,23 +1211,23 @@ def page_shelf():
 def page_compare():
     ui.banner(
         "Bandingkan",
-        "Dua kopi, berdampingan.",
+        "Lihat dua kopi berdampingan dari sisi skor sensorik, harga, dan asalnya.",
         ui.CHEERS,
         [
-            "Pilih di kotak bawah, atau tekan Banding pada kartu.",
-            "Bandingkan bentuk grafik profil rasanya.",
-            "Cek tabel harga, rating, persentil ECDF, asal, dan seduhan.",
+            "Pilih 2 kopi di kotak pencarian bawah, atau tekan Banding pada kartu.",
+            "Amati bentuk grafik radar untuk melihat perbedaan karakter sajiannya.",
+            "Cek tabel spesifikasi untuk membandingkan rating ECDF, harga, dan profil rasa.",
         ],
     )
     ids = st.multiselect(
-        "Pilih 2 kopi (bisa diketik untuk mencari)",
+        "Pilih 2 kopi (ketik untuk mencari)",
         ENGINE.all_ids,
         format_func=label_of,
         key="compare_ids",
         max_selections=2,
     )
     if panjang(ids) < 2:
-        st.info(f"Terpilih {panjang(ids)} dari 2.")
+        st.info(f"Terpilih {panjang(ids)} dari 2 kopi. Pilih satu lagi untuk melihat perbandingan lengkap.")
         return
     c1 = get_coffee(ids[0])
     c2 = get_coffee(ids[1])
@@ -1206,7 +1238,7 @@ def page_compare():
     axes = radar_axes([c1, c2])
     st.plotly_chart(radar([c1, c2], axes))
     if panjang(axes) == 4:
-        st.caption("Jenis sajian berbeda, jadi Acidity dan With Milk tidak dibandingkan di grafik.")
+        st.caption("Jenis sajian berbeda, jadi sumbu Acidity dan With Milk tidak ditampilkan di radar.")
 
     r1_pct, m1 = ecdf_percentile(ENGINE.sorted_ratings, float(c1["rating"]))
     r2_pct, m2 = ecdf_percentile(ENGINE.sorted_ratings, float(c2["rating"]))
@@ -1221,17 +1253,20 @@ def page_compare():
         taste_cols = []
         for k, _ in TASTES:
             taste_cols.append(f"{c[k]}/5 ({huruf_kecil(TASTE_LEVELS[c[k]])})")
+        o1 = _safe_text(c.get("origin_1"))
+        o2 = _safe_text(c.get("origin_2"))
+        origin_text = f"{o1}, {o2}" if (o1 != "" and o2 != "") else (o1 or o2 or "Tidak tercatat")
         return [
-            c["name"],
-            c["roaster"],
-            c["roast"],
-            c["serving_type"],
-            c["brew_method"],
-            f"{c['origin_1']}, {c['origin_2']}",
+            _safe_text(c.get("name"), "-"),
+            _safe_text(c.get("roaster"), "-"),
+            _safe_text(c.get("roast"), "-"),
+            _safe_text(c.get("serving_type"), "-"),
+            _safe_text(c.get("brew_method"), "-"),
+            origin_text,
             f"{c['rating']} (persentil {r_pct:.1f}%)",
             f"${c['100g_USD']:.2f} (lebih hemat dari {100.0 - p_pct:.1f}%)",
-            f"{agtron(c['agtron_whole'])} / {agtron(c['agtron_ground'])}",
-            c["flavor_tags"],
+            f"{agtron(c.get('agtron_whole'))} / {agtron(c.get('agtron_ground'))}",
+            _safe_text(c.get("flavor_tags"), "Tidak tercatat"),
             *taste_cols,
         ]
 
@@ -1261,10 +1296,7 @@ def page_compare():
 # ============================ NAVIGASI ============================
 ui.inject_css()
 ui.navbar()
-try:
-    ui.scroll_top_on_change()
-except TypeError:
-    pass
+ui.scroll_top_on_change()
 
 {
     "Beranda": page_home,
@@ -1276,7 +1308,8 @@ except TypeError:
 }[st.session_state.page]()
 
 st.markdown(
-    "<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
+    "<div class='footer'><span><b>Koffee Craft</b> · Katalog kopi spesialti dengan 5 algoritma PSDA manual</span>"
+    "<span>Data: Coffee Review Archive · Foto: Unsplash</span></div>",
     unsafe_allow_html=True,
 )
 st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
