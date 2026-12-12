@@ -306,7 +306,7 @@ def find_similar_flavor_chain(records, start_coffee_id, max_depth=3):
         chain.append({"level": level, "coffee": c})
         level += 1
     meta = {
-        "algorithm": "Rekursif (Rantai Rasa)",
+        "algorithm": "Rekursif (Flavor Journey)",
         "depth_reached": panjang(rantai) - 1,
         "nodes_visited": panjang(rantai),
         "time_ms": _ms_since(start),
