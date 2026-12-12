@@ -1,4 +1,4 @@
-"""Tampilan: gaya, gambar, navbar, hero, dan banner halaman."""
+"""Tampilan: tema gelap ala kedai kopi (gaya, gambar, navbar, hero, dan komponen)."""
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -33,358 +33,177 @@ def coffee_image(roast, coffee_id):
     return img(options[int(coffee_id) % len(options)], 600)
 
 
+# Ikon garis sederhana (SVG), warnanya mengikuti teks
+_SVG = ("<svg viewBox='0 0 24 24' width='30' height='30' fill='none' stroke='currentColor' "
+        "stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'>{}</svg>")
+ICONS = {
+    "search": _SVG.format("<circle cx='11' cy='11' r='7'/><path d='M20 20l-4-4'/>"),
+    "filter": _SVG.format("<path d='M4 5h16l-6 8v5l-4 2v-7z'/>"),
+    "compass": _SVG.format("<circle cx='12' cy='12' r='9'/><path d='M15.5 8.5l-2 5-5 2 2-5z'/>"),
+    "compare": _SVG.format("<path d='M7 4v16M17 4v16M4 8h6M14 16h6'/><circle cx='7' cy='8' r='0'/>"),
+    "bean": _SVG.format("<ellipse cx='12' cy='12' rx='6' ry='9' transform='rotate(35 12 12)'/>"
+                        "<path d='M9 6c3 3 3 9 6 12'/>"),
+    "chart": _SVG.format("<path d='M4 20V10M10 20V4M16 20v-7M22 20H2'/>"),
+    "heart": _SVG.format("<path d='M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'/>"),
+}
+
+# Palet
+INK = "#0F0B08"       # latar paling gelap (navbar, footer)
+BG = "#15100C"        # latar halaman
+CARD = "#1F1813"      # kartu
+LINE = "#3A2E24"      # garis tipis
+TEXT = "#EFE6DA"      # teks utama
+MUTED = "#B3A492"     # teks sekunder
+GOLD = "#C9A26B"      # aksen
+CREAM = "#EFE6DA"     # pita krem
+CREAM_TEXT = "#2A1E15"
+
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,500&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap');
-html, body, .stApp, .stApp p, .stApp button, .stApp input { font-family: 'Plus Jakarta Sans', sans-serif; }
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+html, body, .stApp, .stApp p, .stApp button, .stApp input, .stApp label { font-family: 'Plus Jakarta Sans', sans-serif; }
 html { scroll-behavior: smooth; }
-.stApp { background: #F8F2EA; }
+.stApp { background: __BG__; }
 header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
-[data-testid="stMainBlockContainer"] { max-width: 1200px; padding: 96px 24px 40px; }
-.stApp h2, .stApp h3, .display { font-family: 'Playfair Display', serif !important; color: #2A1810; }
+[data-testid="stMainBlockContainer"] { max-width: 1240px; padding: 92px 28px 40px; }
+.stApp h1, .stApp h2, .stApp h3 { font-family: 'Playfair Display', serif !important; color: __TEXT__; font-weight: 600; }
+.serif { font-family: 'Playfair Display', serif; }
+.gold { color: __GOLD__; }
+.kicker { color: __GOLD__; letter-spacing: 2.5px; text-transform: uppercase; font-size: .72rem; font-weight: 700; }
 
-/* Navbar */
+/* ---------- Navbar ---------- */
 .st-key-navbar {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1000;
-  width: min(1160px, calc(100vw - 24px)) !important; padding: 10px 18px;
-  background: rgba(36, 20, 12, .93); backdrop-filter: blur(10px);
-  border-radius: 999px; box-shadow: 0 10px 30px rgba(30, 15, 5, .28);
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000; width: 100vw !important;
+  padding: 12px max(28px, calc((100vw - 1240px) / 2 + 28px));
+  background: rgba(15, 11, 8, .94); backdrop-filter: blur(10px);
+  border-bottom: 1px solid __LINE__; justify-content: space-between;
 }
-.brand { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 800; color: #F6E7D2; white-space: nowrap; margin-right: 12px; }
-.brand span { color: #D98E4A; }
-.st-key-navbar button { background: transparent; border: 0; border-radius: 999px; color: #EBDCC9; padding: 4px 14px; }
-.st-key-navbar button:hover { background: rgba(255,255,255,.1); color: #fff; }
-.st-key-navbar button[data-testid="stBaseButton-primary"] { background: #C4773B; color: #fff; }
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.brand .logo { color: __GOLD__; }
+.brand b { font-family: 'Playfair Display', serif; font-size: 1.25rem; color: __TEXT__; letter-spacing: .5px; }
+.brand small { display: block; font-size: .58rem; letter-spacing: 3px; color: __MUTED__; text-transform: uppercase; }
+.st-key-nav_links button, .st-key-nav_actions button { min-height: 34px; }
+.st-key-nav_links button p { font-size: .78rem; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 600; }
+.st-key-nav_links button { background: transparent !important; border: 0 !important; color: __MUTED__ !important;
+  border-radius: 0 !important; border-bottom: 2px solid transparent !important; padding: 4px 10px !important; }
+.st-key-nav_links button:hover { color: __TEXT__ !important; }
+.st-key-nav_links button[data-testid="stBaseButton-primary"] { color: __TEXT__ !important; border-bottom-color: __GOLD__ !important; }
+.st-key-nav_actions button { border-radius: 6px !important; font-size: .8rem; }
+.st-key-nav_links button p { color: inherit !important; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+  background: rgba(201,162,107,.08) !important; border: 1px solid rgba(201,162,107,.3); }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) * { color: #D9C4A3 !important; }
+.inspector { background: rgba(201,162,107,.08); border: 1px solid rgba(201,162,107,.35); border-left: 3px solid __GOLD__;
+  border-radius: 8px; padding: 10px 14px; margin: 10px 0; color: #D9C4A3; font-size: .85rem; }
+.inspector b { color: __GOLD__; }
 
-/* Tombol umum */
-[data-testid="stMain"] button[data-testid="stBaseButton-primary"] { background: #C4773B; border-color: #C4773B; color: #fff; border-radius: 999px; }
-[data-testid="stMain"] button[data-testid="stBaseButton-secondary"] { border-radius: 999px; }
+/* ---------- Tombol ---------- */
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"] {
+  background: __GOLD__; border: 1px solid __GOLD__; color: __INK__; border-radius: 6px; font-weight: 600; }
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"] p { color: __INK__; font-weight: 600; }
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"]:hover { background: #D8B47F; border-color: #D8B47F; }
+[data-testid="stMain"] button[data-testid="stBaseButton-secondary"] {
+  background: transparent; border: 1px solid __LINE__; color: __TEXT__; border-radius: 6px; }
+[data-testid="stMain"] button[data-testid="stBaseButton-secondary"]:hover { border-color: __GOLD__; color: __GOLD__; }
 
-/* Hero */
+/* ---------- Hero ---------- */
 .st-key-hero {
-    min-height: 520px; justify-content: center; position: relative; overflow: hidden;
-  padding: 56px clamp(24px, 6vw, 72px); border-radius: 28px;
-  background: linear-gradient(90deg, rgba(25,12,6,.95) 35%, rgba(25,12,6,.35)), url('__HERO__') center/cover, #2A1810;
+  min-height: min(680px, calc(100vh - 120px)); justify-content: center; overflow: hidden;
+  padding: 56px clamp(24px, 5vw, 64px); border-radius: 18px; border: 1px solid __LINE__;
+  background: linear-gradient(90deg, __BG__ 30%, rgba(21,16,12,.75) 55%, rgba(21,16,12,.15)),
+              url('__HERO__') center right/cover, __CARD__;
 }
-.hero-ghost { position: absolute; top: 8px; left: 0; font-family: 'Playfair Display', serif; font-size: clamp(5rem, 15vw, 12rem); font-weight: 800; color: rgba(246,231,210,.07); white-space: nowrap; pointer-events: none; }
-.hero-kicker { color: #E0A266; letter-spacing: 3px; text-transform: uppercase; font-size: .8rem; font-weight: 700; }
-.stApp .hero-title { font-family: 'Playfair Display', serif; font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1.05; font-weight: 800; color: #FFF6EA; margin: 12px 0 18px; }
-.stApp .hero-sub { color: #E7D6C2; font-size: 1.08rem; max-width: 520px; line-height: 1.65; }
-.st-key-hero button[data-testid="stBaseButton-secondary"] { background: transparent; color: #FFF6EA; border: 1px solid #FFF6EA; }
-.hero-stats { display: flex; gap: 40px; flex-wrap: wrap; margin-top: 26px; color: #CDB9A2; font-size: .85rem; }
-.hero-stats b { display: block; font-family: 'Playfair Display', serif; font-size: 1.8rem; color: #FFF6EA; }
-.stApp a.scroll-cue { color: #E0A266; text-decoration: none; font-weight: 700; margin-top: 18px; display: inline-block; }
+.stApp .hero-title { font-family: 'Playfair Display', serif; font-size: clamp(2.6rem, 5.5vw, 4.6rem);
+  line-height: 1.06; color: __TEXT__; margin: 16px 0 18px; font-weight: 600; }
+.stApp .hero-title i { color: __GOLD__; font-weight: 500; }
+.stApp .hero-sub { color: __MUTED__; font-size: 1.02rem; max-width: 460px; line-height: 1.7; margin-bottom: 8px; }
+.hero-proof { display: flex; align-items: center; gap: 12px; margin-top: 22px; color: __MUTED__; font-size: .85rem; }
+.hero-proof .stars { color: __GOLD__; letter-spacing: 2px; }
+.hero-proof b { color: __TEXT__; }
 
-/* Judul bagian dan banner halaman */
-.section { margin: 48px 0 8px; scroll-margin-top: 100px; }
-.section h2 { margin: 0; padding: 0; font-size: 2rem; font-family: 'Playfair Display', serif; color: #2A1810; }
-.section p { color: #7A6453; margin: 6px 0 0; }
-.banner { border-radius: 22px; padding: 38px 36px; margin-bottom: 14px; background-size: cover; background-position: center; }
-.banner .t { font-family: 'Playfair Display', serif; font-size: 2.3rem; font-weight: 800; color: #FFF6EA; }
-.banner .d { color: #E7D6C2; max-width: 640px; margin-top: 6px; }
-.steps { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
-.steps div { flex: 1 1 220px; background: #FFFDF9; border: 1px solid #E9DCCB; border-radius: 14px; padding: 12px 14px; font-size: .88rem; color: #4A372A; }
-.steps b { color: #C4773B; margin-right: 6px; }
+/* ---------- Pita fitur krem ---------- */
+.st-key-strip { background: __CREAM__; border-radius: 14px; padding: 22px 26px; margin-top: 18px; }
+.st-key-strip * { color: __CREAM_TEXT__; }
+.strip-item { display: flex; gap: 14px; align-items: flex-start; }
+.strip-item .ic { color: #8A6235; flex: none; margin-top: 2px; }
+.strip-item b { display: block; font-size: .8rem; letter-spacing: 1.4px; text-transform: uppercase; }
+.strip-item span { font-size: .82rem; color: #5E4B3B !important; line-height: 1.5; }
+.st-key-strip button { background: transparent !important; border: 0 !important; padding: 0 0 0 44px !important; min-height: 0 !important; }
+.st-key-strip button p { color: #8A6235 !important; font-weight: 700; font-size: .8rem; }
+.st-key-strip button:hover p { text-decoration: underline; }
 
-/* Kartu */
-[class*="st-key-card_"], [class*="st-key-feat_"] { background: #FFFDF9; border-radius: 18px; box-shadow: 0 6px 20px rgba(60,35,15,.07); }
-.photo { height: 160px; border-radius: 12px; background-size: cover; background-position: center; background-color: #6F4E37; }
-.feat-title { font-family: 'Playfair Display', serif; font-size: 1.25rem; font-weight: 800; color: #2A1810; }
-.taste { font-size: .82rem; color: #8A5A34; letter-spacing: .5px; margin: 2px 0 8px; }
-.taste-text { color: #6E5949; font-size: .9rem; margin-bottom: 8px; }
-.feat-text { color: #6E5949; font-size: .88rem; min-height: 88px; }
+/* ---------- Judul bagian ---------- */
+.section { margin: 64px 0 16px; scroll-margin-top: 100px; }
+.section h2 { margin: 6px 0 0; padding: 0; font-size: clamp(1.8rem, 3vw, 2.4rem); line-height: 1.15; }
+.section p { color: __MUTED__; margin: 10px 0 0; max-width: 620px; line-height: 1.65; }
+.rule { width: 46px; height: 2px; background: __GOLD__; margin: 16px 0 18px; }
 
-/* Isi kartu */
-.card-name {
-  font-weight: 700; color: #2A1810; margin-top: 6px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.card-meta {
-  color: #7A6453; font-size: .85rem; margin: 3px 0 4px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.card-meta::before, .pin::before {
-  content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
-  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
-}
+/* ---------- Kartu ---------- */
+[class*="st-key-card_"], [class*="st-key-mini_"], [class*="st-key-feat_"] {
+  background: __CARD__ !important; border: 1px solid __LINE__ !important; border-radius: 14px; }
+[class*="st-key-card_"]:hover, [class*="st-key-mini_"]:hover { border-color: #5A4634 !important; }
+.photo { height: 170px; border-radius: 10px; background-size: cover; background-position: center; background-color: #3A2B20; }
+.photo.tall { height: 100%; min-height: 440px; border-radius: 14px; }
+.photo.small { height: 130px; }
+.c-name { font-family: 'Playfair Display', serif; font-size: 1.12rem; color: __TEXT__; line-height: 1.3; margin-top: 4px; }
+.c-meta { color: __MUTED__; font-size: .8rem; margin-top: 2px; }
+.c-desc { color: #CFC2B2; font-size: .86rem; line-height: 1.55; margin: 8px 0 4px; }
+.c-price { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+.c-price b { color: __GOLD__; font-size: 1.05rem; }
+.c-price span { color: __MUTED__; font-size: .8rem; }
+.taste { font-size: .78rem; color: __GOLD__; letter-spacing: .4px; margin: 6px 0 2px; }
+.feat-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: __TEXT__; }
+.taste-text, .feat-text { color: __MUTED__; font-size: .88rem; margin: 4px 0 10px; line-height: 1.55; }
 
-/* Tiga kolom tengah: Asal biji | Rating | Rasa */
-.stat-row { display: flex; margin: 16px 0 26px; }
-.stat-item { flex: 1; text-align: center; padding: 2px 6px; min-width: 0; }
-.stat-item + .stat-item { border-left: 1px solid #E9DCCB; }
-.stat-val {
-  font-family: 'Playfair Display', serif; font-weight: 800; color: #2A1810;
-  font-size: 1.05rem; line-height: 1.25; height: 2.8em; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-}
-.stat-label { font-size: .75rem; color: #7A6453; margin-top: 4px; }
+/* ---------- Tentang ---------- */
+.st-key-about_text { background: __CREAM__; border-radius: 14px; padding: 40px 38px; height: 100%; }
+.st-key-about_text * { color: __CREAM_TEXT__; }
+.st-key-about_text .kicker { color: #8A6235 !important; }
+.st-key-about_text h2 { font-family: 'Playfair Display', serif; font-size: 2.1rem; margin: 8px 0 0; line-height: 1.15; }
+.st-key-about_text p { color: #5E4B3B !important; line-height: 1.7; }
+.about-points { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 18px; }
+.about-points div { flex: 1 1 140px; display: flex; gap: 10px; }
+.about-points .ic { color: #8A6235 !important; flex: none; }
+.about-points b { display: block; font-size: .85rem; }
+.about-points span { font-size: .78rem; color: #6E5949 !important; }
 
-/* Bintang rating: 5 bintang, yang terisi sesuai rating */
-.star-rate { font-size: .95rem; letter-spacing: 2px; line-height: 1; margin-bottom: 3px; }
-.star-rate .on  { color: #C4773B; }
-.star-rate .off { color: #E9DCCB; }
+/* ---------- Banner halaman ---------- */
+.banner { border-radius: 16px; padding: 40px 38px; margin-bottom: 14px; background-size: cover;
+  background-position: center; border: 1px solid __LINE__; }
+.banner .t { font-family: 'Playfair Display', serif; font-size: 2.4rem; color: __TEXT__; }
+.banner .d { color: __MUTED__; max-width: 640px; margin-top: 6px; }
+.steps { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
+.steps div { flex: 1 1 220px; background: __CARD__; border: 1px solid __LINE__; border-radius: 10px;
+  padding: 12px 14px; font-size: .86rem; color: #CFC2B2; }
+.steps b { color: __GOLD__; margin-right: 8px; font-family: 'Playfair Display', serif; }
 
-/* Bar asam / pahit / manis */
-.taste-bars { margin-bottom: 26px; }
-.tb-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
-.tb-label { width: 44px; flex-shrink: 0; font-size: .8rem; font-weight: 600; color: #2A1810; }
-.tb-track { flex: 1; height: 8px; border-radius: 999px; background: #F1E7DA; overflow: hidden; }
-.tb-fill { height: 100%; border-radius: 999px; background: #C4773B; }
-.tb-pct { width: 38px; flex-shrink: 0; text-align: right; font-size: .78rem; color: #7A6453; }
+/* ---------- Lain-lain ---------- */
+[data-testid="stMetric"] { background: __CARD__; border: 1px solid __LINE__; border-radius: 12px; padding: 14px 16px; }
+[data-testid="stMetricValue"] { font-family: 'Playfair Display', serif; color: __GOLD__; }
+.footer { margin-top: 64px; padding: 34px 28px; border-top: 1px solid __LINE__; color: __MUTED__;
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: .85rem; }
+.footer b { font-family: 'Playfair Display', serif; color: __TEXT__; font-size: 1.1rem; }
 
-
-/* Dialog detail */
-.d-name {
-  font-family: 'Playfair Display', serif; font-weight: 800; color: #2A1810;
-  font-size: 2.3rem; line-height: 1.15; margin: 4px 0 8px;
-}
-.d-meta { color: #7A6453; font-size: 1rem; margin-bottom: 16px; }
-div[role="dialog"] [data-testid="stMetricLabel"] p { font-size: 1.05rem; }
-.d-summary { font-size: 1.2rem; line-height: 1.65; color: #4A372A; margin-bottom: 22px; }
-
-/* Tabel spesifikasi */
-.spec { border-top: 1px solid #2A1810; margin-bottom: 28px; }
-.spec-row {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
-  padding: 14px 0; border-bottom: 1px solid #E1D3C0; font-size: 1.05rem;
-}
-.spec-row .k { color: #7A6453; }
-.spec-row .v { color: #2A1810; font-weight: 600; text-align: right; }
-.dots { color: #C4773B; letter-spacing: 2px; margin-right: 8px; }
-
-.spec-row {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
-  padding: 14px 0; border-bottom: 1px solid #E1D3C0; font-size: 1.05rem;
-}
-.spec-row .k { color: #7A6453; }
-.spec-row .v { color: #2A1810; font-weight: 600; text-align: right; }
-.dots { color: #C4773B; letter-spacing: 2px; margin-right: 8px; }
-
-.card-meta {
-  color: #7A6453; font-size: .85rem; margin: 3px 0 4px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.card-meta::before, .pin::before {
-  content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
-  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23C4773B'%3E%3Cpath d='M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") no-repeat center / contain;
-}
-
-/* Tombol bookmark: gambar SVG penuh, tanpa bulatan */
-[class*="st-key-dlg_save_"] { width: auto !important; flex: 0 0 auto; }
-[class*="st-key-dlg_save_"] button {
-  background: transparent; border: 0; box-shadow: none;
-  padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
-  display: flex; align-items: center; justify-content: center;
-}
-[class*="st-key-dlg_save_"] button:hover,
-[class*="st-key-dlg_save_"] button:focus,
-[class*="st-key-dlg_save_"] button:active { background: transparent; box-shadow: none; }
-[class*="st-key-dlg_save_"] [data-testid="stMarkdownContainer"],
-[class*="st-key-dlg_save_"] [data-testid="stIconMaterial"] { display: none; }
-[class*="st-key-dlg_save_"] button::before {
-  content: ""; display: block;
-  flex: 0 0 auto;
-  width: 30px; min-width: 30px;
-  height: 42px; min-height: 42px;
-  background-repeat: no-repeat; background-position: center; background-size: contain;
-}
-/* Belum disimpan: putih penuh, garis tepi sangat tipis */
-.st-key-dlg_save_off button::before {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='0.8'/%3E%3C/svg%3E");
-}
-
-/* Sudah disimpan: terisi penuh cokelat tua */
-.st-key-dlg_save_on button::before {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
-}
-
-/* Tiga kolom tengah: Asal biji | Rating | Rasa */
-.stat-row { display: flex; margin: 16px 0 26px; }
-.stat-item { flex: 1; text-align: center; padding: 2px 6px; min-width: 0; }
-.stat-item + .stat-item { border-left: 1px solid #E9DCCB; }
-.stat-val {
-  font-family: 'Playfair Display', serif; font-weight: 800; color: #2A1810;
-  font-size: 1.05rem; line-height: 1.25; height: 2.8em; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-}
-.stat-label { font-size: .75rem; color: #7A6453; margin-top: 4px; }
-
-/* Bintang rating: 5 bintang, yang terisi sesuai rating */
-.star-rate { font-size: .95rem; letter-spacing: 2px; line-height: 1; margin-bottom: 3px; }
-.star-rate .on  { color: #C4773B; }
-.star-rate .off { color: #E9DCCB; }
-
-
-/* Kartu satu baris ikut sama tinggi, juga saat salah satu "Show more" dibuka */
-[data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) { align-items: stretch; }
-[data-testid="stColumn"]:has([class*="st-key-card_"]) > [data-testid="stVerticalBlock"],
-[data-testid="stColumn"]:has([class*="st-key-card_"]) > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"],
-[data-testid="stColumn"]:has([class*="st-key-card_"]) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"],
-[class*="st-key-card_"] { height: 100%; }
-.footer { margin-top: 56px; padding: 28px; border-radius: 22px; background: #2A1810; color: #CDB9A2; text-align: center; }
-
-/* Carousel fitur: geser ke samping */
-.st-key-carousel {
-  flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden;
-  gap: 18px !important; padding: 8px 4px 24px;
-  scroll-snap-type: x mandatory; scroll-padding-left: 4px;
-  scrollbar-width: thin; scrollbar-color: #C4773B #EFE4D6;
-}
-.st-key-carousel > * {
-  flex: 0 0 min(340px, 82vw) !important; width: min(340px, 82vw) !important;
-  scroll-snap-align: start;
-}
-.st-key-carousel [class*="st-key-feat_"] { height: 100%; }
-.fc-photo {
-  position: relative; height: 230px; border-radius: 16px;
-  background-size: cover; background-position: center; background-color: #6F4E37;
-}
-.fc-title {
-  position: absolute; left: 16px; right: 16px; bottom: 14px;
-  font-family: 'Playfair Display', serif; font-weight: 800; font-size: 1.4rem; color: #FFF6EA;
-}
-.fc-text { color: #6E5949; font-size: .9rem; line-height: 1.55; min-height: 4.6em; margin: 12px 2px 6px; }
-
-/* Dashboard: panel gelap dengan foto kopi */
-.st-key-dash {
-  margin-top: 56px; padding: 40px clamp(20px, 4vw, 48px) 36px; border-radius: 28px;
-  background: linear-gradient(rgba(25,12,6,.90), rgba(25,12,6,.86)), url('__DASH__') center bottom/cover, #1E0F08;
-}
-.st-key-dash .section { margin-top: 0; }
-.st-key-dash .section h2 { color: #FFF6EA; }
-.st-key-dash .section p { color: #CDB9A2; }
-.st-key-dash [data-testid="stMarkdownContainer"] p,
-.st-key-dash [data-testid="stMarkdownContainer"] strong { color: #E7D6C2; }
-.st-key-dash [data-testid="stCaptionContainer"] { color: #CDB9A2; }
-.st-key-dash [data-testid="stMetric"] { background: rgba(255,255,255,.06); border: 1px solid rgba(246,231,210,.2); }
-.st-key-dash [data-testid="stMetric"] [data-testid="stMetricLabel"] p { color: #CDB9A2; }
-.st-key-dash [data-testid="stMetric"] [data-testid="stMetricValue"] { color: #FFF6EA; }
-.st-key-dash .stTabs [data-baseweb="tab"] { color: #CDB9A2; }
-.st-key-dash .stTabs [aria-selected="true"] { color: #E0A266; }
-.st-key-dash .stTabs [data-baseweb="tab-highlight"] { background-color: #E0A266; }
-.st-key-dash .stTabs [data-baseweb="tab-border"] { background-color: rgba(246,231,210,.2); }
-.st-key-dash [data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
-
-/* Pilih tingkat sangrai: kartu foto dengan bingkai putih, satu baris */
-[class*="st-key-rcard_"] {
-  position: relative; padding: 5px; gap: 0 !important; border-radius: 22px;
-  background: #FFFFFF; box-shadow: 0 8px 22px rgba(60, 35, 15, .16);
-}
-.rc-photo {
-  height: 200px; border-radius: 18px;
-  background-size: cover; background-position: center; background-color: #6F4E37;
-}
-
-/* Tombol pil melayang di pojok kanan bawah foto */
-[class*="st-key-roast_"] { position: absolute; right: 14px; bottom: 14px; width: auto !important; z-index: 2; }
-[class*="st-key-roast_"] button {
-  min-height: 0; height: 34px; padding: 0 14px; border-radius: 999px;
-  background: rgba(40, 25, 15, .38); backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, .45);
-}
-[class*="st-key-roast_"] button:hover { background: rgba(40, 25, 15, .55); border-color: rgba(255, 255, 255, .75); }
-[class*="st-key-roast_"] button p { color: #FFFFFF; font-size: .85rem; font-weight: 600; }
-[class*="st-key-roast_"] [data-testid="stIconMaterial"] { color: #FFFFFF; font-size: 1.1rem; }
-
-/* Muncul halus saat di-scroll (browser yang mendukung) */
 @supports (animation-timeline: view()) {
-  .section, .photo { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
-  @keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+  .section, .photo { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 }
-@media (max-width: 800px) {
-  .st-key-navbar { border-radius: 20px; }
-  [data-testid="stMainBlockContainer"] { padding-top: 170px; }
+@media (max-width: 900px) {
+  .st-key-navbar { flex-wrap: wrap !important; gap: 6px !important; }
+  [data-testid="stMainBlockContainer"] { padding-top: 190px; }
+  .photo.tall { min-height: 260px; }
 }
 </style>
 """
 
-ROAST_CSS = """
-<style>
-[class*="st-key-rcard_"] {
-  position: relative; padding: 5px; gap: 0 !important; border-radius: 22px;
-  background: #FFFFFF; box-shadow: 0 8px 22px rgba(60, 35, 15, .16);
-}
-.rc-photo {
-  height: 200px; border-radius: 18px;
-  background-size: cover; background-position: center; background-color: #6F4E37;
-}
-[class*="st-key-roast_"] { position: absolute; right: 14px; bottom: 14px; width: auto !important; z-index: 2; }
-[class*="st-key-roast_"] button {
-  min-height: 0; height: 34px; padding: 0 14px; border-radius: 999px;
-  background: rgba(40, 25, 15, .38); backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, .45);
-}
-[class*="st-key-roast_"] button:hover { background: rgba(40, 25, 15, .55); border-color: rgba(255, 255, 255, .75); }
-[class*="st-key-roast_"] button p { color: #FFFFFF; font-size: .85rem; font-weight: 600; }
-[class*="st-key-roast_"] [data-testid="stIconMaterial"] { color: #FFFFFF; font-size: 1.1rem; }
-</style>
-"""
-
-EXTRA_CSS = """
-<style>
-/* Bookmark di kartu */
-[class*="st-key-card_"] { position: relative; }
-[class*="st-key-bm_"] {
-  position: absolute; top: 178px; right: 14px; z-index: 3;
-  width: auto !important;
-}
-.card-name, .card-meta { padding-right: 38px; }
-
-[class*="st-key-bm_"] button {
-  background: transparent; border: 0; box-shadow: none;
-  padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
-  display: flex; align-items: center; justify-content: center;
-}
-[class*="st-key-bm_"] button:hover,
-[class*="st-key-bm_"] button:focus,
-[class*="st-key-bm_"] button:active { background: transparent; box-shadow: none; }
-[class*="st-key-bm_"] [data-testid="stMarkdownContainer"],
-[class*="st-key-bm_"] [data-testid="stIconMaterial"] { display: none; }
-[class*="st-key-bm_"] button::before {
-  content: ""; display: block; flex: 0 0 auto;
-  width: 26px; min-width: 26px; height: 34px; min-height: 34px;
-  background-repeat: no-repeat; background-position: center; background-size: contain;
-}
-[class*="st-key-bm_off_"] button::before {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='1'/%3E%3C/svg%3E");
-}
-[class*="st-key-bm_on_"] button::before {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
-}
-
-/* Bookmark di dialog detail */
-[class*="st-key-dlgbm_"] { width: auto !important; flex: 0 0 auto; }
-[class*="st-key-dlgbm_"] button {
-  background: transparent; border: 0; box-shadow: none;
-  padding: 0 2px; min-height: 0; min-width: 0; height: auto; width: auto;
-  display: flex; align-items: center; justify-content: center;
-}
-[class*="st-key-dlgbm_"] button:hover,
-[class*="st-key-dlgbm_"] button:focus,
-[class*="st-key-dlgbm_"] button:active { background: transparent; box-shadow: none; }
-[class*="st-key-dlgbm_"] [data-testid="stMarkdownContainer"],
-[class*="st-key-dlgbm_"] [data-testid="stIconMaterial"] { display: none; }
-[class*="st-key-dlgbm_"] button::before {
-  content: ""; display: block; flex: 0 0 auto;
-  width: 30px; min-width: 30px; height: 42px; min-height: 42px;
-  background-repeat: no-repeat; background-position: center; background-size: contain;
-}
-.st-key-dlgbm_off button::before {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%23FFFFFF' stroke='%23B8A593' stroke-width='0.8'/%3E%3C/svg%3E");
-}
-.st-key-dlgbm_on button::before {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12a1 1 0 0 1 1 1v17.2a.5.5 0 0 1-.8.4L12 17l-6.2 4.6a.5.5 0 0 1-.8-.4V4a1 1 0 0 1 1-1z' fill='%232A1810'/%3E%3C/svg%3E");
-}
-
-
-</style>
-"""
 
 def inject_css():
-    st.markdown(CSS.replace("__HERO__", img(BEANS, 1600)).replace("__DASH__", img(BEANS, 1600)),
-                unsafe_allow_html=True)
-    st.markdown(ROAST_CSS, unsafe_allow_html=True)
-    st.markdown(EXTRA_CSS, unsafe_allow_html=True)
+    css = CSS.replace("__HERO__", img(CAFE, 1800))
+    for name, value in {"__BG__": BG, "__INK__": INK, "__CARD__": CARD, "__LINE__": LINE, "__TEXT__": TEXT,
+                        "__MUTED__": MUTED, "__GOLD__": GOLD, "__CREAM_TEXT__": CREAM_TEXT,
+                        "__CREAM__": CREAM}.items():
+        css = css.replace(name, value)
+    st.markdown(css, unsafe_allow_html=True)
 
 
 def go(page):
@@ -393,54 +212,58 @@ def go(page):
 
 def navbar():
     s = st.session_state
-    labels = {
-        "Beranda": "Beranda",
-        "Cari Kopi": "Cari Kopi",
-        "Katalog": "Katalog",
-        "Jelajah": "Jelajah",
-        "Rak Saya": f"♡ Rak ({len(s.wishlist)})",
-        "Bandingkan": f"⇄ Banding ({len(s.compare_ids)}/2)",
-    }
+    links = ["Beranda", "Cari Kopi", "Katalog", "Jelajah"]
     with st.container(key="navbar", horizontal=True, vertical_alignment="center"):
-        st.markdown("<div class='brand'>Koffee<span>Craft</span></div>", unsafe_allow_html=True, width="content")
-        for page, text in labels.items():
-            st.button(text, key=f"nav_{page}", on_click=go, args=(page,),
-                      type="primary" if s.page == page else "secondary")
+        st.markdown(
+            f"<div class='brand'><span class='logo'>{ICONS['bean']}</span>"
+            "<div><b>Koffee Craft</b><small>Specialty Coffee Catalog</small></div></div>",
+            unsafe_allow_html=True, width="content",
+        )
+        with st.container(key="nav_links", horizontal=True, width="content", gap="small"):
+            for page in links:
+                st.button(page, key=f"nav_{page}", on_click=go, args=(page,),
+                          type="primary" if s.page == page else "secondary")
+        with st.container(key="nav_actions", horizontal=True, width="content", gap="small"):
+            st.button(f"♡ Rak ({len(s.wishlist)})", key="nav_Rak Saya", on_click=go, args=("Rak Saya",),
+                      type="primary" if s.page == "Rak Saya" else "secondary")
+            st.button(f"⇄ Banding ({len(s.compare_ids)}/2)", key="nav_Bandingkan", on_click=go,
+                      args=("Bandingkan",), type="primary" if s.page == "Bandingkan" else "secondary")
 
 
 def scroll_top_on_change():
-    """Scroll ke atas hanya saat pindah halaman. Elemen selalu dirender agar layout tidak bergeser."""
-    page = st.session_state.page
-    n = st.session_state.get("_scroll_n", 0)
-    if st.session_state.get("_last_page") != page:
-        st.session_state["_last_page"] = page
-        n += 1
-        st.session_state["_scroll_n"] = n
-    st.html(
-        f"<div style='display:none' data-n='{n}'></div>"
-        f"<script>/* {n} */"
-        "(function(){var m=document.querySelector('[data-testid=\"stMain\"]');"
-        "if(m){m.scrollTo(0,0);} window.scrollTo(0,0);})();</script>",
-        unsafe_allow_javascript=True,
-    )
+    """Streamlit mempertahankan posisi scroll, jadi naikkan lagi saat ganti halaman."""
+    s = st.session_state
+    if s.get("last_page") == s.page:
+        return
+    s.last_page = s.page
+    s.nav_count = s.get("nav_count", 0) + 1
+    script = (f"<script>/*{s.nav_count}*/(window.parent||window).document"
+              ".querySelector('[data-testid=\"stMain\"]')?.scrollTo(0,0)</script>")
+    try:
+        st.html(script, unsafe_allow_javascript=True)
+    except TypeError:  # Streamlit lama
+        components.html(script, height=0)
 
 
-def section(title, text, anchor=""):
+def section(title, text="", anchor="", kicker=""):
     attr = f" id='{anchor}'" if anchor else ""
-    st.markdown(f"<div class='section'{attr}><h2>{title}</h2><p>{text}</p></div>", unsafe_allow_html=True)
+    top = f"<div class='kicker'>{kicker}</div>" if kicker else ""
+    body = f"<p>{text}</p>" if text else ""
+    st.markdown(f"<div class='section'{attr}>{top}<h2>{title}</h2>{body}</div>", unsafe_allow_html=True)
 
 
-def banner(title, text, photo, steps):
+def banner(title, text, photo_id, steps):
     st.markdown(
-        "<div class='banner' style=\"background-image:linear-gradient(90deg,rgba(25,12,6,.94) 40%,"
-        f"rgba(25,12,6,.35)),url('{img(photo, 1400)}')\">"
-        f"<div class='t'>{title}</div><div class='d'>{text}</div></div>"
+        "<div class='banner' style=\"background-image:linear-gradient(90deg,rgba(21,16,12,.97) 38%,"
+        f"rgba(21,16,12,.45)),url('{img(photo_id, 1400)}')\">"
+        f"<div class='kicker'>Koffee Craft</div><div class='t'>{title}</div><div class='d'>{text}</div></div>"
         "<div class='steps'>"
-        + "".join(f"<div><b>{i}</b>{step}</div>" for i, step in enumerate(steps, 1))
+        + "".join(f"<div><b>0{i}</b>{step}</div>" for i, step in enumerate(steps, 1))
         + "</div>",
         unsafe_allow_html=True,
     )
 
 
-def photo(url):
-    st.markdown(f"<div class='photo' style=\"background-image:url('{url}')\"></div>", unsafe_allow_html=True)
+def photo(url, size=""):
+    st.markdown(f"<div class='photo {size}' style=\"background-image:url('{url}')\"></div>",
+                unsafe_allow_html=True)
