@@ -1,4 +1,5 @@
 """Koffee Craft - base model (fokus fungsi, desain menyusul)."""
+import html
 import math
 import re
 
@@ -17,17 +18,21 @@ from algorithms import (
     merge_sort,
 )
 
-# Paksa tema terang dari kode, agar tetap terbaca walau browser memakai mode gelap
+# Paksa tema gelap dari kode, agar warna selalu sama di semua browser
 # dan walau .streamlit/config.toml tidak ikut ter-upload.
 try:
-    for _opt, _val in {"theme.base": "light", "theme.primaryColor": "#C4773B",
-                       "theme.backgroundColor": "#F8F2EA", "theme.secondaryBackgroundColor": "#EFE4D6",
-                       "theme.textColor": "#2A1810"}.items():
+    for _opt, _val in {"theme.base": "dark", "theme.primaryColor": ui.GOLD,
+                       "theme.backgroundColor": ui.BG, "theme.secondaryBackgroundColor": ui.CARD,
+                       "theme.textColor": ui.TEXT}.items():
         st._config.set_option(_opt, _val)
 except Exception:  # versi Streamlit lain: andalkan .streamlit/config.toml
     pass
 
 st.set_page_config(page_title="Koffee Craft", page_icon="☕", layout="wide")
+
+# Warna grafik bernuansa kopi
+COFFEE_COLORS = ["#C9A26B", "#8C5A3C", "#E3C9A0", "#5C3A26", "#B07D4F", "#7A6A58", "#D9B98C"]
+px.defaults.color_discrete_sequence = COFFEE_COLORS
 
 DATA_PATH = "data/processed/coffees_clean_full.csv"
 ROAST_ORDER = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"]
@@ -211,7 +216,8 @@ def toggle_compare(cid):
 
 def inspector(text):
     if st.session_state.get("inspector", True):
-        st.info(f"Algorithm Inspector: {text}")
+        st.markdown(f"<div class='inspector'><b>Algorithm Inspector</b> · {html.escape(text)}</div>",
+                    unsafe_allow_html=True)
 
 
 def reset_filters():
@@ -268,9 +274,13 @@ def radar(coffees, axes):
     fig = go.Figure()
     for c in coffees:
         values = [float(c[a[1]]) for a in axes]
+        color = COFFEE_COLORS[len(fig.data) % len(COFFEE_COLORS)]
         fig.add_trace(go.Scatterpolar(r=values + values[:1], theta=labels + labels[:1],
-                                      fill="toself", name=c["name"]))
-    fig.update_layout(polar=dict(radialaxis=dict(range=[0, 10])), height=360,
+                                      fill="toself", name=c["name"], line_color=color))
+    fig.update_layout(polar=dict(bgcolor="rgba(0,0,0,0)",
+                                 radialaxis=dict(range=[0, 10], gridcolor=ui.LINE, linecolor=ui.LINE),
+                                 angularaxis=dict(gridcolor=ui.LINE, linecolor=ui.LINE)),
+                      paper_bgcolor="rgba(0,0,0,0)", height=360,
                       showlegend=len(coffees) > 1, legend=dict(orientation="h"))
     return fig
 
@@ -335,12 +345,16 @@ def card(c, prefix):
     cid = int(c["coffee_id"])
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
-        st.markdown(f"**{esc(c['name'])}**")
-        st.caption(esc(f"{c['roaster']} | {c['origin_2']}"))
-        st.write(f"Rating {c['rating']} | {money(c['100g_USD'])} / 100g")
-        st.caption(esc(f"{c['roast']} | {c['serving_type']} | {c['flavor_tags']}"))
-        st.markdown(f"<div class='taste'>{taste_line(c)}</div>", unsafe_allow_html=True)
-        st.write(esc(c["desc_3"]))
+        st.markdown(
+            f"<div class='c-name'>{html.escape(c['name'])}</div>"
+            f"<div class='c-meta'>{html.escape(c['roaster'])} · {html.escape(c['origin_2'])}</div>"
+            f"<div class='c-meta'>{c['roast']} · {c['serving_type']} · {html.escape(c['flavor_tags'])}</div>"
+            f"<div class='taste'>{taste_line(c)}</div>"
+            f"<div class='c-desc'>{html.escape(c['desc_3'])}</div>"
+            f"<div class='c-price'><b>${c['100g_USD']:,.2f}<span> / 100g</span></b>"
+            f"<span>★ {c['rating']}</span></div>",
+            unsafe_allow_html=True,
+        )
         a, b, d = st.columns(3)
         if a.button("Detail", key=f"{prefix}_d_{cid}"):
             show_detail(cid)
@@ -348,6 +362,22 @@ def card(c, prefix):
                  key=f"{prefix}_w_{cid}", on_click=toggle_wishlist, args=(cid,))
         d.button("Dipilih" if cid in st.session_state.compare_ids else "Banding",
                  key=f"{prefix}_c_{cid}", on_click=toggle_compare, args=(cid,))
+
+
+def mini_card(c, prefix):
+    """Kartu ringkas untuk etalase di Beranda."""
+    cid = int(c["coffee_id"])
+    with st.container(border=True, key=f"mini_{prefix}_{cid}"):
+        ui.photo(ui.coffee_image(c["roast"], cid), "small")
+        st.markdown(
+            f"<div class='c-name'>{html.escape(c['name'])}</div>"
+            f"<div class='c-meta'>{html.escape(c['flavor_tags'])}</div>"
+            f"<div class='c-price'><b>${c['100g_USD']:,.2f}<span> / 100g</span></b>"
+            f"<span>★ {c['rating']}</span></div>",
+            unsafe_allow_html=True,
+        )
+        if st.button("Lihat detail", key=f"{prefix}_md_{cid}", width="stretch"):
+            show_detail(cid)
 
 
 def grid(items, prefix):
@@ -358,18 +388,6 @@ def grid(items, prefix):
 
 
 # ============================ HALAMAN ============================
-FEATURES = [
-    ("Cari Kopi", "Cari Kopi", ui.CUP,
-     "Ketik nama, roaster, asal, atau rasa. Salah ketik tetap ditemukan, lengkap dengan persentase kecocokan."),
-    ("Katalog", "Katalog", ui.TOOLS,
-     "Saring berdasarkan roast, rasa, harga, rating, dan lainnya, lalu urutkan sesukamu."),
-    ("Jelajah", "Jelajah", ui.BREWING,
-     "Telusuri kopi per negara roaster, ikuti rantai rasa yang mirip, atau cari rating terdekat."),
-    ("Rak Saya", "Rak Saya", ui.LATTES,
-     "Kumpulkan kopi favorit dengan tombol Simpan, lalu unduh daftarnya sebagai CSV."),
-    ("Bandingkan", "Bandingkan", ui.CHEERS,
-     "Pilih dua kopi dan lihat perbedaan profil rasa, harga, rating, dan asalnya."),
-]
 ROAST_NOTES = {
     "Light": ui.BLACK, "Medium-Light": ui.CUP, "Medium": ui.GRIND,
     "Medium-Dark": ui.ESPRESSO, "Dark": ui.BEANS,
@@ -389,48 +407,65 @@ def open_taste(label):
     ui.go("Katalog")
 
 
+STRIP = [
+    ("search", "Cari Kopi", "Cari lewat nama, roaster, asal, atau rasa.", "Cari Kopi"),
+    ("filter", "Katalog", "Saring dan urutkan sesuai selera dan budget.", "Katalog"),
+    ("compass", "Jelajah", "Telusuri roaster dan rantai rasa yang mirip.", "Jelajah"),
+    ("compare", "Bandingkan", "Lihat dua kopi berdampingan.", "Bandingkan"),
+]
+
+
 def page_home():
+    # ---------- Hero
     with st.container(key="hero"):
         st.markdown(
-            "<div class='hero-ghost'>SPECIALTY</div>"
-            f"<div class='hero-kicker'>Arsip ulasan kopi spesialti {Y_MIN} - {Y_MAX}</div>"
-            "<div class='hero-title'>Temukan kopi<br>yang pas di lidahmu.</div>"
-            f"<div class='hero-sub'>{len(df):,} ulasan dengan profil rasa, harga, dan cerita asalnya. "
-            "Cari, saring, dan bandingkan dalam satu tempat.</div>",
+            f"<div class='kicker'>Arsip ulasan kopi spesialti · {Y_MIN} - {Y_MAX}</div>"
+            "<div class='hero-title'>Kopi Pilihan.<br><i>Rasa yang Pas.</i></div>"
+            f"<div class='hero-sub'>{len(df):,} kopi spesialti dari seluruh dunia, lengkap dengan profil rasa, "
+            "harga, dan cerita asalnya. Temukan yang paling cocok untukmu.</div>",
             unsafe_allow_html=True,
         )
         with st.container(horizontal=True):
-            st.button("Cari kopi sekarang", type="primary", on_click=ui.go, args=("Cari Kopi",), key="hero_search")
-            st.button("Lihat katalog", on_click=ui.go, args=("Katalog",), key="hero_catalog")
+            st.button("Cari Kopi", type="primary", on_click=ui.go, args=("Cari Kopi",), key="hero_search")
+            st.button("Lihat Katalog", on_click=ui.go, args=("Katalog",), key="hero_catalog")
         st.markdown(
-            "<div class='hero-stats'>"
-            f"<div><b>{len(df):,}</b>kopi</div><div><b>{df['roaster'].nunique()}</b>roaster</div>"
-            f"<div><b>{df['loc_country'].nunique()}</b>negara roaster</div>"
-            f"<div><b>{df['rating'].mean():.2f}</b>rata-rata rating</div></div>"
-            "<a class='scroll-cue' href='#fitur' target='_self'>Scroll ke bawah ↓</a>",
+            f"<div class='hero-proof'><span class='stars'>★★★★★</span>"
+            f"<span><b>{df['rating'].mean():.2f}</b> rata-rata rating · "
+            f"<b>{df['roaster'].nunique()}</b> roaster · <b>{df['loc_country'].nunique()}</b> negara</span></div>",
             unsafe_allow_html=True,
         )
 
-    ui.section("Apa yang bisa kamu lakukan", "Lima fitur, pilih sesuai kebutuhanmu.", "fitur")
-    for start in (0, 3):
-        for i, col in enumerate(st.columns(3)):
-            if start + i >= len(FEATURES):
-                continue
-            title, page, image, text = FEATURES[start + i]
-            with col, st.container(border=True, key=f"feat_{start + i}"):
-                ui.photo(ui.img(image, 600))
-                st.markdown(f"<div class='feat-title'>{title}</div><div class='feat-text'>{text}</div>",
-                            unsafe_allow_html=True)
-                st.button(f"Buka {title}", key=f"go_{page}", on_click=ui.go, args=(page,))
+    # ---------- Pita fitur
+    with st.container(key="strip"):
+        for col, (icon, title, text, page) in zip(st.columns(4), STRIP):
+            with col:
+                st.markdown(f"<div class='strip-item'><span class='ic'>{ui.ICONS[icon]}</span>"
+                            f"<div><b>{title}</b><span>{text}</span></div></div>", unsafe_allow_html=True)
+                st.button("Buka →", key=f"strip_{page}", on_click=ui.go, args=(page,))
 
-    ui.section("Pilih tingkat sangrai", "Klik untuk langsung membuka katalog dengan roast tersebut.")
-    for col, roast in zip(st.columns(5), ROAST_ORDER):
-        with col:
-            ui.photo(ui.img(ROAST_NOTES[roast], 400))
-            total = int((df["roast"] == roast).sum())
-            st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
+    # ---------- Etalase kopi terbaik
+    st.markdown("<div style='height:56px'></div>", unsafe_allow_html=True)
+    left, right = st.columns([1, 3], gap="large")
+    with left:
+        st.markdown(
+            "<div class='kicker'>Koleksi kami</div>"
+            "<h2 style='font-size:2.2rem;line-height:1.15;margin:8px 0 0'>Pilihan Terbaik untuk Setiap "
+            "Pencinta Kopi</h2><div class='rule'></div>"
+            "<p style='color:#B3A492;line-height:1.7'>Kopi dengan rating tertinggi dari para juri, "
+            "dari light roast yang segar sampai dark roast yang pekat.</p>",
+            unsafe_allow_html=True,
+        )
+        st.button("Lihat Semua Kopi", type="primary", on_click=ui.go, args=("Katalog",), key="menu_all")
+    with right:
+        top, meta = merge_sort(records, key="rating", descending=True)
+        for col, c in zip(st.columns(4), top[:4]):
+            with col:
+                mini_card(c, "top")
+    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']:.2f} ms")
 
-    ui.section("Pilih selera", "Langsung tampilkan kopi yang rasa ini paling menonjol.")
+    # ---------- Pilih selera dan sangrai
+    ui.section("Mulai dari Seleramu", "Pilih rasa yang kamu suka atau tingkat sangrainya, "
+               "katalog langsung tersaring.", kicker="Jelajahi rasa")
     for col, (key, label, text) in zip(st.columns(3), [
         ("asam", "Asam", "Segar dan cerah, seperti buah dan citrus."),
         ("pahit", "Pahit", "Tegas dan pekat, seperti cokelat hitam."),
@@ -441,8 +476,35 @@ def page_home():
                         unsafe_allow_html=True)
             st.button(f"Kopi paling {label.lower()} ({int((df[key] >= 4).sum())})", key=f"taste_{key}",
                       on_click=open_taste, args=(label,))
+    for col, roast in zip(st.columns(5), ROAST_ORDER):
+        with col:
+            ui.photo(ui.img(ROAST_NOTES[roast], 400), "small")
+            total = int((df["roast"] == roast).sum())
+            st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,),
+                      width="stretch")
 
-    ui.section("Dashboard data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.", "data")
+    # ---------- Tentang
+    st.markdown("<div style='height:64px'></div>", unsafe_allow_html=True)
+    left, right = st.columns(2, gap="medium")
+    with left:
+        ui.photo(ui.img(ui.BREWING, 1000), "tall")
+    with right, st.container(key="about_text"):
+        st.markdown(
+            "<div class='kicker'>Tentang</div>"
+            "<h2>Lebih dari Sekadar Daftar Kopi</h2>"
+            f"<p>Koffee Craft merangkum {len(df):,} ulasan kopi spesialti dari {df['roaster'].nunique()} roaster "
+            f"di {df['loc_country'].nunique()} negara. Setiap kopi dinilai juri dari aroma, body, flavor, "
+            "dan aftertaste, lalu dilengkapi harga per 100 gram dan catatan rasanya.</p>"
+            "<div class='about-points'>"
+            f"<div><span class='ic'>{ui.ICONS['bean']}</span><span><b>Data Lengkap</b>Rating, rasa, dan asal biji</span></div>"
+            f"<div><span class='ic'>{ui.ICONS['chart']}</span><span><b>Mudah Dibandingkan</b>Profil rasa berdampingan</span></div>"
+            f"<div><span class='ic'>{ui.ICONS['heart']}</span><span><b>Simpan Favorit</b>Kumpulkan di Rak</span></div>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+    ui.section("Dashboard Data", "Gambaran seluruh koleksi: sebaran, harga vs kualitas, dan profil rasa.",
+               "data", kicker="Insight")
     dashboard()
 
 
@@ -461,13 +523,15 @@ def dashboard():
         roast = df["roast"].value_counts().reindex(ROAST_ORDER).fillna(0).reset_index()
         roast.columns = ["Roast", "Jumlah"]
         left.plotly_chart(px.bar(roast, x="Roast", y="Jumlah", text="Jumlah", title="Distribusi roast"))
-        right.plotly_chart(px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian"))
+        right.plotly_chart(px.pie(df, names="serving_type", hole=0.55, title="Jenis sajian",
+                                      color_discrete_sequence=COFFEE_COLORS))
         trend = df.groupby("review_year").agg(rating=("rating", "mean"), jumlah=("coffee_id", "count")).reset_index()
         left, right = st.columns(2)
         left.plotly_chart(px.line(trend, x="review_year", y="rating", markers=True, title="Rata-rata rating per tahun"))
         right.plotly_chart(px.bar(trend, x="review_year", y="jumlah", title="Jumlah ulasan per tahun"))
     with t2:
         st.plotly_chart(px.scatter(df, x="100g_USD", y="rating", color="roast", log_x=True,
+                                   color_discrete_sequence=COFFEE_COLORS,
                                    hover_data=["name", "roaster"], title="Harga per 100g (skala log) vs rating"))
         corr = df[["100g_USD", "rating", "aroma", "body", "flavor", "aftertaste"]].corr()["100g_USD"].drop("100g_USD")
         st.write("Korelasi harga dengan skor (0 = tidak berhubungan, 1 = sangat searah):")
@@ -485,10 +549,6 @@ def dashboard():
         st.dataframe(df.groupby("roast")[list(TASTES)].mean().reindex(ROAST_ORDER).round(2)
                      .rename(columns=TASTES))
 
-    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi.")
-    top, meta = merge_sort(records, key="rating", descending=True)
-    inspector(f"{meta['algorithm']}: {meta['total_items']:,} data dalam {meta['time_ms']:.2f} ms")
-    grid(top[:3], "top")
 
 
 def page_search():
@@ -704,8 +764,8 @@ ui.scroll_top_on_change()
     "Bandingkan": page_compare,
 }[st.session_state.page]()
 
-st.markdown("<div class='footer'>Koffee Craft · Final Project PSDA · Foto dari Unsplash</div>",
-            unsafe_allow_html=True)
+st.markdown("<div class='footer'><div><b>Koffee Craft</b><br>Specialty Coffee Catalog</div>"
+            "<div>Final Project PSDA · Foto ilustrasi dari Unsplash</div></div>", unsafe_allow_html=True)
 st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
 reopen = st.session_state.pop("reopen", None)
