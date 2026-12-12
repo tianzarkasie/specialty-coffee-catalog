@@ -241,7 +241,7 @@ def navbar():
     with st.container(key="navbar", horizontal=True, vertical_alignment="center"):
         st.markdown(
             f"<div class='brand'><span class='logo'>{ICONS['bean']}</span>"
-            "<div><b>Koffee Craft</b><small>Specialty Coffee Catalog</small></div></div>",
+            "<div><b>coffeEra</b><small>Specialty Coffee Catalog</small></div></div>",
             unsafe_allow_html=True, width="content",
         )
         with st.container(key="nav_links", horizontal=True, width="content", gap="small"):
@@ -281,7 +281,7 @@ def banner(title, text, photo_id, steps):
     st.markdown(
         "<div class='banner' style=\"background-image:linear-gradient(90deg,rgba(21,16,12,.97) 38%,"
         f"rgba(21,16,12,.45)),url('{img(photo_id, 1400)}')\">"
-        f"<div class='kicker'>Koffee Craft</div><div class='t'>{title}</div><div class='d'>{text}</div></div>"
+        f"<div class='kicker'>coffeEra</div><div class='t'>{title}</div><div class='d'>{text}</div></div>"
         "<div class='steps'>"
         + "".join(f"<div><b>0{i}</b>{step}</div>" for i, step in enumerate(steps, 1))
         + "</div>",
