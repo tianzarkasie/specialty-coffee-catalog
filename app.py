@@ -1,4 +1,4 @@
-"""Koffee Craft - base model (fokus fungsi, desain menyusul)."""
+"""coffeEra - base model (fokus fungsi, desain menyusul)."""
 import html
 import math
 import re
@@ -28,7 +28,7 @@ try:
 except Exception:  # versi Streamlit lain: andalkan .streamlit/config.toml
     pass
 
-st.set_page_config(page_title="Koffee Craft", page_icon="☕", layout="wide")
+st.set_page_config(page_title="coffeEra", page_icon="☕", layout="wide")
 
 # Warna grafik bernuansa kopi
 COFFEE_COLORS = ["#C9A26B", "#8C5A3C", "#E3C9A0", "#5C3A26", "#B07D4F", "#7A6A58", "#D9B98C"]
@@ -492,7 +492,7 @@ def page_home():
         st.markdown(
             "<div class='kicker'>Tentang</div>"
             "<h2>Lebih dari Sekadar Daftar Kopi</h2>"
-            f"<p>Koffee Craft merangkum {len(df):,} ulasan kopi spesialti dari {df['roaster'].nunique()} roaster "
+            f"<p>coffeEra merangkum {len(df):,} ulasan kopi spesialti dari {df['roaster'].nunique()} roaster "
             f"di {df['loc_country'].nunique()} negara. Setiap kopi dinilai juri dari aroma, body, flavor, "
             "dan aftertaste, lalu dilengkapi harga per 100 gram dan catatan rasanya.</p>"
             "<div class='about-points'>"
@@ -764,7 +764,7 @@ ui.scroll_top_on_change()
     "Bandingkan": page_compare,
 }[st.session_state.page]()
 
-st.markdown("<div class='footer'><div><b>Koffee Craft</b><br>Specialty Coffee Catalog</div>"
+st.markdown("<div class='footer'><div><b>coffeEra</b><br>Specialty Coffee Catalog</div>"
             "<div>Final Project PSDA · Foto ilustrasi dari Unsplash</div></div>", unsafe_allow_html=True)
 st.toggle("Algorithm Inspector (mode presentasi)", key="inspector")
 
