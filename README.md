@@ -1,4 +1,4 @@
-# coffeEra - Specialty Coffee Catalog
+# CoffeEra - Specialty Coffee Catalog
 
 Aplikasi web berbasis **Streamlit** untuk menjelajahi katalog kopi spesialti: mencari kopi, melihat katalog, menjelajah berdasarkan asal, menyimpan kopi ke rak pribadi, dan membandingkan beberapa kopi sekaligus.
 
