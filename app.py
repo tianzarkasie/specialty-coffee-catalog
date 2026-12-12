@@ -410,7 +410,7 @@ def open_taste(label):
 STRIP = [
     ("search", "Cari Kopi", "Cari lewat nama, roaster, asal, atau rasa.", "Cari Kopi"),
     ("filter", "Katalog", "Saring dan urutkan sesuai selera dan budget.", "Katalog"),
-    ("compass", "Jelajah", "Telusuri roaster dan rantai rasa yang mirip.", "Jelajah"),
+    ("compass", "Jelajah", "Telusuri Roaster Atlas dan Flavor Journey.", "Jelajah"),
     ("compare", "Bandingkan", "Lihat dua kopi berdampingan.", "Bandingkan"),
 ]
 
@@ -651,10 +651,10 @@ def page_catalog():
 
 def page_explore():
     ui.banner("Jelajah", "Tiga cara menemukan kopi tanpa tahu namanya.", ui.BREWING,
-              ["Pohon Roaster: pilih negara, lalu buka nama roaster.",
-               "Rantai Rasa: pilih satu kopi, dapatkan yang mirip secara berantai.",
-               "Rating Terdekat: masukkan angka rating yang kamu cari."])
-    t1, t2, t3 = st.tabs(["Pohon Roaster", "Rantai Rasa", "Cari Rating Terdekat"])
+              ["Roaster Atlas: pilih negara, lalu buka nama roaster.",
+               "Flavor Journey: pilih satu kopi, lalu ikuti perjalanan ke kopi-kopi yang rasanya mirip.",
+               "Rating Finder: masukkan angka rating yang kamu cari."])
+    t1, t2, t3 = st.tabs(["Roaster Atlas", "Flavor Journey", "Rating Finder"])
 
     with t1:
         tree = build_origin_tree(records)
@@ -662,7 +662,7 @@ def page_explore():
         ordered, _ = merge_sort(
             [{"name": k, "total": count_tree_leaves_recursive(v, 1)} for k, v in tree.items()], key="total")
         totals = {x["name"]: x["total"] for x in ordered}
-        country = st.selectbox("Negara roaster (bukan asal biji)", list(totals),
+        country = st.selectbox("Negara roaster", list(totals),
                                format_func=lambda k: f"{k} ({totals[k]} kopi)")
         roasters, _ = merge_sort(
             [{"name": k, "total": len(v)} for k, v in tree[country].items()], key="total")
@@ -685,13 +685,13 @@ def page_explore():
     with t2:
         a, b = st.columns([3, 1])
         start = a.selectbox("Kopi awal (bisa diketik untuk mencari)", list(BY_ID), format_func=label_of, key="chain_id")
-        depth = b.slider("Panjang rantai (1 sampai 4)", 1, 4, key="chain_depth")
+        depth = b.slider("Jumlah langkah (1 sampai 4)", 1, 4, key="chain_depth")
         chain, meta = find_similar_flavor_chain(records, start, depth)
         inspector(f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, {meta['time_ms']:.2f} ms")
         if meta["depth_reached"] < depth:
-            st.warning(f"Rantai hanya mencapai level {meta['depth_reached']}.")
+            st.warning(f"Perjalanan hanya sampai langkah ke-{meta['depth_reached']}.")
         for step in chain:
-            st.caption("Kopi awal" if step["level"] == 0 else f"Level {step['level']}")
+            st.caption("Titik awal" if step["level"] == 0 else f"Langkah {step['level']}")
             card(step["coffee"], f"chain{step['level']}")
 
     with t3:
