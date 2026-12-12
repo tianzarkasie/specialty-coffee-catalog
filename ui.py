@@ -1,4 +1,4 @@
-"""Komponen tampilan, sistem token CSS, dan kartu Specialty Cupping Sheet untuk Koffee Craft."""
+"""Komponen tampilan, sistem token CSS, dan kartu Specialty Cupping Sheet untuk RoastLedger."""
 import html
 
 import streamlit as st
@@ -139,22 +139,29 @@ input:focus-visible,
   transform: translateX(-50%);
   z-index: 1000;
   width: min(1152px, calc(100vw - 24px)) !important;
-  padding: 8px 14px;
+  padding: 8px 16px;
   background: rgba(29, 20, 15, 0.94);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border-dark);
   border-radius: 999px;
   box-shadow: 0 12px 28px rgba(29, 20, 15, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .brand {
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: 1.24rem;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: -0.02em;
   color: var(--ink-on-dark);
   white-space: nowrap;
-  margin-right: 10px;
+  display: flex;
+  align-items: center;
+  margin: 0 12px 0 4px;
 }
 
 .brand span {
@@ -440,6 +447,27 @@ input:focus-visible,
   margin-bottom: 8px;
 }
 
+[class*="st-key-roast_"],
+[class*="st-key-roast_"] [data-testid="stButton"],
+[class*="st-key-roast_"] button {
+  width: 100% !important;
+}
+
+[class*="st-key-roast_"] button {
+  white-space: nowrap !important;
+  padding: 6px 4px !important;
+  font-size: 0.84rem !important;
+}
+
+/* Search Box Toolbar */
+.st-key-search_box {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 8px !important;
+  padding: 16px 18px 10px !important;
+  margin-bottom: 16px !important;
+}
+
 /* ================= SPECIALTY CUPPING SHEET CARD ================= */
 [data-testid="stHorizontalBlock"]:has([class*="st-key-card_"]) {
   align-items: stretch;
@@ -467,6 +495,9 @@ input:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .cup-photo {
@@ -540,6 +571,8 @@ input:focus-visible,
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .cup-meta-text {
@@ -549,6 +582,7 @@ input:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  max-width: 100%;
   flex: 1;
 }
 
@@ -578,6 +612,13 @@ input:focus-visible,
   font-size: 0.74rem;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.cup-chip-match {
+  background: var(--accent-moss-tint);
+  color: var(--accent-moss);
+  border-color: rgba(44, 74, 52, 0.38);
+  font-weight: 700;
 }
 
 .cup-chip-more {
@@ -837,6 +878,34 @@ input:focus-visible,
   color: var(--ink-muted);
 }
 
+.trust-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.trust-card {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.trust-card-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.trust-card-text {
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: var(--ink-muted);
+}
+
 /* ================= ECDF BANNER & SPEC TABLE (DETAIL MODAL) ================= */
 .ecdf-banner {
   display: flex;
@@ -1013,6 +1082,9 @@ input:focus-visible,
   .steps {
     grid-template-columns: 1fr;
   }
+  .trust-grid {
+    grid-template-columns: 1fr;
+  }
   .ed-row {
     grid-template-columns: 1fr;
     gap: 4px;
@@ -1052,6 +1124,13 @@ input:focus-visible,
     align-items: flex-start;
     gap: 2px;
   }
+  .cup-meta-text {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex: none;
+  }
 }
 </style>
 """
@@ -1076,7 +1155,7 @@ def navbar():
         "Bandingkan": f"Banding ({len(s.compare_ids)}/2)",
     }
     with st.container(key="navbar", horizontal=True, vertical_alignment="center"):
-        st.markdown("<div class='brand'>Koffee<span>Craft</span></div>", unsafe_allow_html=True, width="content")
+        st.markdown("<div class='brand'>Roast<span>Ledger</span></div>", unsafe_allow_html=True, width="content")
         for page, text in labels.items():
             st.button(
                 text,
@@ -1164,7 +1243,7 @@ def taste_bars_html(coffee):
     return f"<div class='taste-bars'>{''.join(rows)}</div>"
 
 
-def cupping_card_html(coffee):
+def cupping_card_html(coffee, highlight_terms=None):
     """Render kartu kopi bergaya Specialty Cupping Sheet dengan perlindungan data ekstrem."""
     cid = int(coffee.get("coffee_id", 0))
     roast = _clean_str(coffee.get("roast")) or "Medium"
@@ -1185,11 +1264,29 @@ def cupping_card_html(coffee):
         raw_tags = [t.strip() for t in _clean_str(coffee.get("flavor_tags")).split(",") if t.strip()]
     tags = [t for t in raw_tags if _clean_str(t)]
 
+    terms_lower = [_clean_str(t).lower() for t in (highlight_terms or []) if _clean_str(t)]
+    matched_tags = []
+    other_tags = []
+    for tag in tags:
+        tl = tag.lower()
+        if terms_lower and any(term in tl for term in terms_lower):
+            matched_tags.append((tag, True))
+        else:
+            other_tags.append((tag, False))
+    ordered_tags = matched_tags + other_tags
+
     chips_html = ""
-    if tags:
-        shown_chips = [f"<span class='cup-chip'>{html_esc(t)}</span>" for t in tags[:3]]
-        if len(tags) > 3:
-            shown_chips.append(f"<span class='cup-chip cup-chip-more'>+{len(tags) - 3}</span>")
+    if ordered_tags:
+        shown_chips = []
+        for tag_text, is_match in ordered_tags[:3]:
+            cls = "cup-chip cup-chip-match" if is_match else "cup-chip"
+            shown_chips.append(f"<span class='{cls}'>{html_esc(tag_text)}</span>")
+        if len(ordered_tags) > 3:
+            hidden_names = ", ".join(t[0] for t in ordered_tags[3:])
+            shown_chips.append(
+                f"<span class='cup-chip cup-chip-more' title='Tag lain: {html_esc(hidden_names)}'>"
+                f"+{len(ordered_tags) - 3}</span>"
+            )
         chips_html = f"<div class='cup-chips'>{''.join(shown_chips)}</div>"
 
     summary = _clean_str(coffee.get("desc_3")) or "Ringkasan ulasan belum tersedia."
@@ -1257,3 +1354,16 @@ def editorial_list(rows):
             "</div>"
         )
     st.markdown(f"<div class='ed-list'>{''.join(items)}</div>", unsafe_allow_html=True)
+
+
+def trust_summary_cards(cards):
+    """Render 3 kartu ringkas berbahasa sederhana untuk panel transparansi data."""
+    items = []
+    for title, desc in cards:
+        items.append(
+            "<div class='trust-card'>"
+            f"<div class='trust-card-title'>{html_esc(title)}</div>"
+            f"<div class='trust-card-text'>{html_esc(desc)}</div>"
+            "</div>"
+        )
+    st.markdown(f"<div class='trust-grid'>{''.join(items)}</div>", unsafe_allow_html=True)

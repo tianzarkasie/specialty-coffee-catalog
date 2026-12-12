@@ -96,3 +96,38 @@ class TestBreakUIEdgeCases(unittest.TestCase):
         at.session_state["compare_ids"] = [1]
         at.run()
         self.assertEqual(len(at.exception), 0)
+
+    def test_cupping_card_promotes_and_highlights_searched_tag(self):
+        finca_sophia_like = {
+            "coffee_id": 777,
+            "name": "GW01 Finca Sophia",
+            "roaster": "Equator Coffees",
+            "roast": "Light",
+            "origin_1": "Boquete",
+            "origin_2": "Panama",
+            "100g_USD": 35.27,
+            "rating": 97,
+            "flavor_tags": "Floral, Citrus, Peach, Bergamot",
+            "asam": 5,
+            "pahit": 1,
+            "manis": 4,
+            "desc_3": "Sweetly floral and citrus-driven Panama Gesha.",
+        }
+        rendered = ui.cupping_card_html(finca_sophia_like, highlight_terms=["bergamot"])
+        self.assertIn("cup-chip-match'>Bergamot</span>", rendered)
+        self.assertIn("+1</span>", rendered)
+        self.assertIn("Tag lain: Peach", rendered)
+
+    def test_rebrand_roastledger_and_six_catalog_sorts(self):
+        ui_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "ui.py")
+        with open(APP_PATH, "r", encoding="utf-8") as f:
+            app_src = f.read()
+        with open(ui_path, "r", encoding="utf-8") as f:
+            ui_src = f.read()
+        self.assertIn("RoastLedger", app_src)
+        self.assertIn("Roast<span>Ledger</span>", ui_src)
+        self.assertNotIn("Koffee Craft", app_src)
+        self.assertNotIn("KoffeeCraft", ui_src)
+        self.assertNotIn("Paling asam", app_src)
+        self.assertNotIn("Paling pahit", app_src)
+        self.assertNotIn("Paling manis", app_src)

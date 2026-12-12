@@ -1,4 +1,4 @@
-"""Tema visual Plotly untuk Koffee Craft (Roasted Parchment & Botanical Moss)."""
+"""Tema visual Plotly untuk RoastLedger (Roasted Parchment & Botanical Moss)."""
 import plotly.graph_objects as go
 import plotly.io as pio
 

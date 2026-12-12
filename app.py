@@ -1,4 +1,4 @@
-"""Koffee Craft - aplikasi katalog specialty coffee berbasis 5 materi PSDA."""
+"""RoastLedger - aplikasi katalog specialty coffee berbasis 5 materi PSDA."""
 import re
 
 import pandas as pd
@@ -29,6 +29,7 @@ from algorithms import (
     nilai_maks,
     nilai_min,
     panjang,
+    pecah,
     potong_nilai,
     rapikan,
     tree_country_summaries_recursive,
@@ -56,7 +57,7 @@ try:
 except Exception:
     pass
 
-st.set_page_config(page_title="Koffee Craft", page_icon="☕", layout="wide")
+st.set_page_config(page_title="RoastLedger", page_icon="☕", layout="wide")
 
 DATA_PATH = "data/processed/coffees_clean_full.csv"
 SERVING = ["Semua", "Black / Filter", "With Milk / Espresso"]
@@ -67,9 +68,6 @@ SORTS = {
     "Harga termahal": ("100g_USD", True),
     "Nama A - Z": ("name", False),
     "Review terbaru": ("review_year", True),
-    "Paling asam": ("asam", True),
-    "Paling pahit": ("pahit", True),
-    "Paling manis": ("manis", True),
 }
 SHELF_SORTS = {
     "Urutan simpan": None,
@@ -403,8 +401,8 @@ def show_detail(cid):
 
     ui.ecdf_banner(pct_rating, pct_price)
     inspector(
-        f"Hash O(1) lookup ID #{cid} | ECDF Binary Search: {meta_ecdf_r['steps']} + "
-        f"{meta_ecdf_p['steps']} langkah pada {meta_ecdf_r['total_items']:,} data"
+        f"Hash Table ambil detail kopi #{cid} langsung dalam 1 langkah O(1). "
+        f"Binary Search (ECDF) hitung posisi persentilnya dalam {meta_ecdf_r['steps']} + {meta_ecdf_p['steps']} langkah dari {meta_ecdf_r['total_items']:,} data."
     )
 
     left, right = st.columns(2)
@@ -454,10 +452,10 @@ def show_detail(cid):
         st.rerun()
 
 
-def card(c, prefix):
+def card(c, prefix, highlight_terms=None):
     cid = int(c["coffee_id"])
     with st.container(border=True, key=f"card_{prefix}_{cid}"):
-        st.markdown(ui.cupping_card_html(c), unsafe_allow_html=True)
+        st.markdown(ui.cupping_card_html(c, highlight_terms=highlight_terms), unsafe_allow_html=True)
         a, b, d = st.columns(3)
         if a.button("Detail", key=f"{prefix}_d_{cid}"):
             show_detail(cid)
@@ -475,7 +473,7 @@ def card(c, prefix):
         )
 
 
-def grid(items, prefix):
+def grid(items, prefix, highlight_terms=None):
     n = panjang(items)
     i = 0
     while i < n:
@@ -483,7 +481,7 @@ def grid(items, prefix):
         j = 0
         while j < 3 and (i + j) < n:
             with cols[j]:
-                card(items[i + j], prefix)
+                card(items[i + j], prefix, highlight_terms=highlight_terms)
             j += 1
         i += 3
 
@@ -539,7 +537,7 @@ def open_roast(roast):
 def open_taste(label):
     reset_filters()
     st.session_state.f_like = [label]
-    st.session_state.f_sort = f"Paling {huruf_kecil(label)}"
+    st.session_state.f_sort = "Rating tertinggi"
     ui.go("Katalog")
 
 
@@ -564,8 +562,8 @@ def dashboard():
         f"tahun ulasan {Y_MIN} sampai {Y_MAX}."
     )
     inspector(
-        f"{ENGINE.agg_meta['algorithm']}: agregasi {ENGINE.agg_meta['total_items']:,} kopi "
-        f"dalam {ENGINE.agg_meta['time_ms']:.2f} ms"
+        f"Dashboard dihitung manual dari {ENGINE.agg_meta['total_items']:,} kopi memakai Hash Table (pengelompokan), "
+        f"Merge Sort (urut tahun), dan Korelasi Pearson ({ENGINE.agg_meta['time_ms']:.2f} ms)."
     )
 
     t1, t2, t3 = st.tabs(["Ringkasan", "Harga dan Kualitas", "Profil Rasa"])
@@ -684,107 +682,130 @@ def transparency_section():
     with st.container(key="transparency_panel"):
         st.markdown(
             "<div class='transparency-head'>"
-            "<span class='transparency-badge'>DATA TRANSPARENCY</span>"
-            f"<span class='transparency-note'>Sumber: Coffee Review Archive ({Y_MIN} sampai {Y_MAX}, {audit['total_records']:,} entri terverifikasi)</span>"
+            "<span class='transparency-badge'>TRANSPARANSI DATA</span>"
+            f"<span class='transparency-note'>Sumber: arsip Coffee Review ({Y_MIN} sampai {Y_MAX}, {audit['total_records']:,} ulasan asli)</span>"
             "</div>",
             unsafe_allow_html=True,
         )
 
+        ui.trust_summary_cards([
+            (
+                "100% Data Asli",
+                f"Semua angka berasal dari {audit['total_records']:,} ulasan Coffee Review ({Y_MIN} sampai {Y_MAX}), tanpa ulasan buatan.",
+            ),
+            (
+                "Jujur Soal Estimasi",
+                "Skor asam memakai nilai juri jika ada. Skor pahit dan manis diestimasi secara terbuka dari sangrai dan catatan rasa.",
+            ),
+            (
+                "5 Materi PSDA Manual",
+                "Recursion, Sorting, Searching, Hashing, dan Trees ditulis manual dari nol tanpa fungsi bawaan pengolah list.",
+            ),
+        ])
+
         t1, t2, t3 = st.tabs([
-            "(01) Audit Kualitas Data",
-            "(02) Formula Profil Rasa",
-            "(03) Peta dan Metrik 5 Algoritma PSDA",
+            "(01) Sumber dan Kualitas Data",
+            "(02) Cara Hitung Asam, Pahit, dan Manis",
+            "(03) Pemakaian 5 Materi PSDA",
         ])
         with t1:
             st.write(
-                f"Seluruh angka ringkasan dihitung satu kali dalam satu pass manual atas {audit['total_records']:,} "
-                "catatan memakai Welford Running Mean/Std dan Quickselect."
+                f"Tabel di bawah merangkum kondisi asli {audit['total_records']:,} data kopi. "
+                "Nilai tengah (median) dan sebaran dihitung sekali jalan memakai Quickselect dan rumus rata-rata bertahap (Welford)."
             )
             stat_rows = [
                 (
-                    "Rating (0 sampai 100)",
-                    f"Min {audit['rating']['min']:.0f} | Q1 {audit['rating']['q1']:.2f} | Med {audit['rating']['median']:.2f} | Q3 {audit['rating']['q3']:.2f} | P90 {audit['rating']['p90']:.2f} | Max {audit['rating']['max']:.0f}",
-                    f"Welford Mean {audit['rating']['mean']:.2f} (Std {audit['rating']['std']:.2f})",
+                    "Rating Juri (skala 0 sampai 100)",
+                    f"Terendah {audit['rating']['min']:.0f} | Tengah {audit['rating']['median']:.0f} | Tertinggi {audit['rating']['max']:.0f}",
+                    f"Rata-rata {audit['rating']['mean']:.2f} (simpangan baku {audit['rating']['std']:.2f}; 90% kopi di bawah {audit['rating']['p90']:.0f})",
                 ),
                 (
-                    "Harga / 100g (USD)",
-                    f"Min ${audit['price']['min']:.2f} | Q1 ${audit['price']['q1']:.2f} | Med ${audit['price']['median']:.2f} | Q3 ${audit['price']['q3']:.2f} | P90 ${audit['price']['p90']:.2f} | Max ${audit['price']['max']:.2f}",
-                    f"Welford Mean ${audit['price']['mean']:.2f} (Std ${audit['price']['std']:.2f})",
+                    "Harga per 100g (USD)",
+                    f"Termurah ${audit['price']['min']:.2f} | Tengah ${audit['price']['median']:.2f} | Termahal ${audit['price']['max']:.2f}",
+                    f"Rata-rata ${audit['price']['mean']:.2f} (90% kopi di bawah ${audit['price']['p90']:.2f})",
                 ),
             ]
             ui.editorial_list(stat_rows)
 
             audit_rows = [
                 (
-                    "Skor Acid juri (Black / Filter)",
-                    f"{comp['black_with_acid']:,} / {comp['black_total']:,}",
-                    "Sajian With Milk / Espresso tidak dinilai acidity oleh juri (bernilai 0).",
+                    "Skor Acid (Kopi Hitam / Filter)",
+                    f"{comp['black_with_acid']:,} dari {comp['black_total']:,} lengkap",
+                    "Kopi susu / espresso tidak dinilai keasamannya oleh juri sehingga tertulis 0.",
                 ),
                 (
-                    "Skor With Milk juri (Espresso / Susu)",
-                    f"{comp['milk_with_score']:,} / {comp['milk_total']:,}",
-                    "Nilai 0 dikeluarkan dari perhitungan rata-rata kelompok.",
+                    "Skor With Milk (Espresso / Susu)",
+                    f"{comp['milk_with_score']:,} dari {comp['milk_total']:,} lengkap",
+                    "Nilai 0 dikeluarkan saat menghitung rata-rata supaya angka tidak turun palsu.",
                 ),
                 (
-                    "Agtron biji utuh (0 < x <= 150)",
-                    f"{comp['agtron_whole_valid']:,} / {audit['total_records']:,}",
-                    f"{comp['agtron_whole_invalid']} entri di luar batas wajar ditandai sebagai tidak valid.",
+                    "Warna Sangrai Agtron (Biji Utuh)",
+                    f"{comp['agtron_whole_valid']:,} dari {audit['total_records']:,} valid",
+                    f"{comp['agtron_whole_invalid']} data di luar batas 1 sampai 150 ditandai tidak valid.",
                 ),
                 (
-                    "Agtron bubuk (30 <= x <= 110)",
-                    f"{comp['agtron_ground_in_formula_range']:,} / {audit['total_records']:,}",
-                    "Dipakai sebagai sinyal tingkat sangrai pada estimasi pahit.",
-                ),
-                (
-                    "Kelengkapan catatan rasa (desc_1)",
-                    f"{audit['total_records'] - comp['missing_desc_count']:,} / {audit['total_records']:,}",
-                    f"{comp['missing_desc_count']} ulasan tidak memiliki catatan rasa.",
+                    "Catatan Rasa Tertulis (desc_1)",
+                    f"{audit['total_records'] - comp['missing_desc_count']:,} dari {audit['total_records']:,} terisi",
+                    "Dipakai untuk mencocokkan kata kunci aroma dan rasa.",
                 ),
             ]
             ui.editorial_list(audit_rows)
-            inspector(f"{ENGINE.audit_meta['algorithm']}: {ENGINE.audit_meta['time_ms']:.2f} ms")
+            inspector(
+                f"Audit 1-pass (Welford + Quickselect + Hash Table) memeriksa {ENGINE.audit_meta['total_items']:,} data "
+                f"dalam {ENGINE.audit_meta['time_ms']:.2f} ms."
+            )
 
         with t2:
             st.write(
-                "Kolom Asam menggabungkan skor juri, tingkat sangrai, dan catatan rasa. "
-                "Kolom Pahit dan Manis diestimasi dari sangrai, Agtron, dan kata kunci karena tidak tersedia di data asli, "
-                "lalu seluruh skor mentah diubah menjadi skala 1 sampai 5 memakai Merge Sort."
+                "Dataset asli hanya menyediakan skor Acid, belum ada kolom Pahit dan Manis. "
+                "Supaya profil rasa tetap bisa dibandingkan, ketiga skor dihitung dengan aturan sederhana di bawah, "
+                "lalu diurutkan dengan Merge Sort untuk dibagi rata ke skala 1 sampai 5."
             )
-            formula_rows = []
-            for doc in audit["taste_formula_docs"]:
-                formula_rows.append((
-                    f"{doc['dimensi']} ({doc['sumber']})",
-                    doc["rumus"],
-                    doc["catatan"],
-                ))
+            formula_rows = [
+                (
+                    "Asam (skor 1 sampai 5)",
+                    "Skor juri + tingkat sangrai + kata kunci",
+                    "Skor Acid juri (jika dinilai) ditambah bobot roast terang dan kata seperti citrus, bright, atau berry.",
+                ),
+                (
+                    "Pahit (estimasi 1 sampai 5)",
+                    "Tingkat sangrai + Agtron bubuk + kata kunci",
+                    "Roast lebih gelap (Agtron rendah) dan kata seperti bitter, smoky, atau dark chocolate menaikkan skor.",
+                ),
+                (
+                    "Manis (estimasi 1 sampai 5)",
+                    "Kata kunci rasa + tag rasa",
+                    "Dihitung dari kemunculan kata manis seperti honey, caramel, syrupy, atau brown sugar pada ulasan.",
+                ),
+            ]
             ui.editorial_list(formula_rows)
 
         with t3:
             psda_rows = [
                 (
-                    "1. Recursion (GeneralTree & Rantai Rasa)",
-                    f"{ENGINE.origin_leaf_count:,} daun di {panjang(ENGINE.country_summaries)} negara",
-                    "Dipakai di Jelajah (Pohon Roaster, Rantai Rasa Rekursif), Merge Sort, dan AVL.",
+                    "1. Recursion (Rekursi)",
+                    f"Pohon {ENGINE.origin_leaf_count:,} kopi di {panjang(ENGINE.country_summaries)} negara",
+                    "Menghitung jumlah kopi di Pohon Roaster dan mencari Rantai Rasa mirip secara berantai di halaman Jelajah.",
                 ),
                 (
-                    "2. Sorting (Merge Sort, Insertion Sort, Quickselect)",
-                    "Merge Sort O(n log n) | Quickselect O(n)",
-                    "Dipakai untuk urut Katalog, urut Rak Saya, serta hitung median, Q1, Q3, dan P90.",
+                    "2. Sorting (Pengurutan)",
+                    "Merge Sort, Insertion Sort, Quickselect",
+                    "Merge Sort mengurutkan ribuan data Katalog dengan stabil; Insertion Sort mengurutkan Rak Saya yang kecil; Quickselect mencari nilai tengah.",
                 ),
                 (
-                    "3. Searching (Linear, Binary Range, ECDF)",
-                    f"O(log n) pada {ENGINE.audit['total_records']:,} data (~11 langkah)",
-                    "Dipakai di Cari Kopi, filter harga/tahun Katalog, dan persentil ECDF Detail/Bandingkan.",
+                    "3. Searching (Pencarian)",
+                    f"Linear Search + Binary Search (~11 langkah)",
+                    "Linear Search mencocokkan teks di Cari Kopi; Binary Search menyaring rentang harga/tahun Katalog dan menghitung persentil ECDF.",
                 ),
                 (
-                    "4. Hashing (HashTable & InvertedHashIndex)",
-                    f"ID m={id_stats['capacity']}, load={id_stats['load_factor']:.2f}, collision={id_stats['collisions']} | {tag_stats['size']} tag",
-                    "Dipakai untuk lookup ID O(1), quick-filter Cari Kopi, filter Katalog, dan Dashboard.",
+                    "4. Hashing (Tabel Hash)",
+                    f"Hash Table (m={id_stats['capacity']}, load={id_stats['load_factor']:.2f}, tabrakan={id_stats['collisions']})",
+                    f"Mengambil detail kopi via ID dalam O(1), mempercepat filter {tag_stats['size']} tag rasa lewat Inverted Hash Index, dan mengelompokkan chart.",
                 ),
                 (
-                    "5. Trees (AVL Tree, BinaryHeap, GeneralTree)",
-                    f"AVL h={avl_stats['height']} ({avl_stats['total_nodes']} node, {avl_stats['total_rotations']} rotasi) | Heap {ENGINE.top_rated_meta['sifts']} sifts",
-                    "Dipakai untuk filter/cari rating AVL, Top-3 & Best Value Heap, dan Pohon Roaster.",
+                    "5. Trees (Pohon & Heap)",
+                    f"AVL tinggi={avl_stats['height']} ({avl_stats['rotations'] if 'rotations' in avl_stats else avl_stats['total_rotations']} rotasi) | Heap Top-3",
+                    "AVL Tree menyaring rentang dan mencari rating terdekat; Binary Heap mengambil Top-3 tanpa mengurutkan semua data.",
                 ),
             ]
             ui.editorial_list(psda_rows)
@@ -872,25 +893,23 @@ def page_home():
     with st.container(key="dash"):
         dashboard()
 
-    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi yang diambil memakai Binary Heap Top-K.")
+    ui.section("Pilihan teratas", "Tiga kopi dengan rating tertinggi yang diambil langsung memakai Binary Heap Top-K (tanpa mengurutkan semua data).")
     inspector(
-        f"{ENGINE.top_rated_meta['algorithm']}: k={ENGINE.top_rated_meta['k']} dari "
-        f"{ENGINE.top_rated_meta['total_items']:,} data ({ENGINE.top_rated_meta['sifts']} sifts, "
-        f"{ENGINE.top_rated_meta['time_ms']:.2f} ms)"
+        f"Binary Heap Top-K memilih {ENGINE.top_rated_meta['k']} rating tertinggi dari {ENGINE.top_rated_meta['total_items']:,} kopi "
+        f"({ENGINE.top_rated_meta['sifts']} kali geser heap, {ENGINE.top_rated_meta['time_ms']:.2f} ms), jauh lebih hemat dari sort penuh."
     )
     grid(ENGINE.top_rated, "top")
 
-    ui.section("Nilai terbaik per harga", "Tiga kopi dengan rasio rating per USD tertinggi (Binary Heap Top-K).")
+    ui.section("Nilai terbaik per harga", "Tiga kopi dengan skor rating per dolar tertinggi (Binary Heap Top-K).")
     inspector(
-        f"{ENGINE.best_value_meta['algorithm']} (Rating/USD): k={ENGINE.best_value_meta['k']} dari "
-        f"{ENGINE.best_value_meta['total_items']:,} data ({ENGINE.best_value_meta['sifts']} sifts, "
-        f"{ENGINE.best_value_meta['time_ms']:.2f} ms)"
+        f"Binary Heap Top-K memilih {ENGINE.best_value_meta['k']} rasio Rating/USD tertinggi dari {ENGINE.best_value_meta['total_items']:,} kopi "
+        f"({ENGINE.best_value_meta['sifts']} kali geser heap, {ENGINE.best_value_meta['time_ms']:.2f} ms)."
     )
     grid(ENGINE.best_value, "val")
 
     ui.section(
         "Transparansi data dan metodologi",
-        "Asal dataset, pemeriksaan kelengkapan entri, rumus profil rasa, serta metrik kelima struktur data PSDA.",
+        "Penjelasan sederhana sumber dataset, kejujuran estimasi rasa, dan cara kerja 5 materi PSDA di RoastLedger.",
         "transparansi",
     )
     transparency_section()
@@ -902,21 +921,23 @@ def page_search():
         "Cari berdasarkan nama, roaster, asal biji, atau tag rasa.",
         ui.CUP,
         [
-            "Ketik kata kunci dan atau pilih quick-filter Hash Index.",
-            "Pencarian mencocokkan semua kata secara eksak (Linear Search), lalu mengurutkan hasil dengan Merge Sort.",
-            "Buka Detail, Simpan ke Rak, atau pilih Banding pada kartu kopi.",
+            "Ketik kata kunci dan atau pilih quick-filter Hash Index di kotak pencarian.",
+            "Linear Search memeriksa teks nama, roaster, asal, dan seluruh tag rasa (termasuk tag di dalam +1).",
+            "Hasil diurutkan dari rating tertinggi memakai Merge Sort, dan tag yang dicari langsung ditampilkan.",
         ],
     )
-    query = st.text_input(
-        "Nama, roaster, asal, atau rasa",
-        key="q",
-        max_chars=60,
-        placeholder="contoh: ethiopia, geisha, chocolate berry",
-    )
-    a, b, c = st.columns([2, 2, 1])
-    q_roast = a.multiselect("Quick-filter Roast (Hash Index)", ROAST_ORDER, key="q_roast")
-    q_tags = b.multiselect("Quick-filter Rasa (Hash Index)", ENGINE.all_tags, key="q_tags")
-    limit = c.selectbox("Hasil per halaman", [12, 24, 48], key="q_limit")
+    with st.container(border=True, key="search_box"):
+        r1a, r1b = st.columns([4, 1])
+        query = r1a.text_input(
+            "Nama, roaster, asal, atau rasa",
+            key="q",
+            max_chars=60,
+            placeholder="contoh: ethiopia, geisha, bergamot, chocolate berry",
+        )
+        limit = r1b.selectbox("Hasil per halaman", [12, 24, 48], key="q_limit")
+        r2a, r2b = st.columns(2)
+        q_roast = r2a.multiselect("Quick-filter Roast (Hash Index)", ROAST_ORDER, key="q_roast")
+        q_tags = r2b.multiselect("Quick-filter Rasa (Hash Index)", ENGINE.all_tags, key="q_tags")
 
     clean_q = rapikan(query)
     has_quick = panjang(q_roast) > 0 or panjang(q_tags) > 0
@@ -929,7 +950,7 @@ def page_search():
         return
 
     pool = ENGINE.records
-    hash_notes = []
+    notes = []
     if has_quick:
         hash_lists = []
         if panjang(q_roast) > 0:
@@ -937,20 +958,20 @@ def page_search():
         for tag in q_tags:
             hash_lists.append(ENGINE.tag_index.get(tag, []))
         pool, meta_hash = hash_intersect(hash_lists)
-        hash_notes.append(f"Hash Quick-Filter: {meta_hash['matched']:,} kandidat ({meta_hash['time_ms']:.2f} ms)")
+        notes.append(f"Hash Index saring cepat menjadi {meta_hash['matched']:,} kandidat ({meta_hash['time_ms']:.2f} ms)")
 
     if clean_q != "":
         found, meta_lin = linear_search(pool, clean_q)
-        hash_notes.append(
-            f"{meta_lin['algorithm']}: pindai {meta_lin['total_scanned']:,}, cocok {meta_lin['total_matched']:,} "
+        notes.append(
+            f"Linear Search pindai {meta_lin['total_scanned']:,} kopi -> {meta_lin['total_matched']:,} cocok "
             f"({meta_lin['time_ms']:.2f} ms)"
         )
     else:
         found = pool
 
     results, meta_sort = merge_sort(found, key="rating", descending=True)
-    hash_notes.append(f"{meta_sort['algorithm']}: {meta_sort['total_items']:,} data ({meta_sort['time_ms']:.2f} ms)")
-    inspector(" | ".join(hash_notes))
+    notes.append(f"Merge Sort urutkan {meta_sort['total_items']:,} hasil berdasarkan rating ({meta_sort['time_ms']:.2f} ms)")
+    inspector(" | ".join(notes))
 
     if panjang(results) == 0:
         st.warning(
@@ -958,7 +979,16 @@ def page_search():
             "atau kurangi kombinasi filter."
         )
         return
-    grid(paginate(results, "search", (clean_q, str(q_roast), str(q_tags), limit), limit), "search")
+
+    highlight_terms = pecah(huruf_kecil(clean_q), " ") if clean_q != "" else []
+    for tag in q_tags:
+        highlight_terms.append(tag)
+
+    grid(
+        paginate(results, "search", (clean_q, str(q_roast), str(q_tags), limit), limit),
+        "search",
+        highlight_terms=highlight_terms,
+    )
 
 
 def page_catalog():
@@ -1053,16 +1083,13 @@ def page_catalog():
     filtered, meta_price_join = hash_intersect([without_price, price_pool])
 
     sort_key, descending = SORTS[s.f_sort]
-    is_taste_sort = sort_key == "asam" or sort_key == "pahit" or sort_key == "manis"
-    if is_taste_sort:
-        filtered, _ = merge_sort(filtered, key="rating", descending=True)
     items, meta_sort = merge_sort(filtered, key=sort_key, descending=descending)
 
     inspector(
-        f"AVL range {meta_avl['range']} ({meta_avl['nodes_visited']}/{meta_avl['total_nodes']} node, h={meta_avl['tree_height']}, {meta_avl['time_ms']:.2f} ms) | "
-        f"Binary Search tahun & harga ({meta_year['steps']}+{meta_price['steps']} langkah) | "
-        f"Hash Intersection ({meta_hash['matched']:,} ke {meta_price_join['matched']:,}) | "
-        f"Merge Sort ({meta_sort['total_items']:,} data, {meta_sort['time_ms']:.2f} ms)"
+        f"AVL Tree saring rentang rating {meta_avl['range']} ({meta_avl['nodes_visited']}/{meta_avl['total_nodes']} node, tinggi={meta_avl['tree_height']}) | "
+        f"Binary Search saring tahun & harga ({meta_year['steps']}+{meta_price['steps']} langkah) | "
+        f"Hash Intersection gabung irisan filter ({meta_hash['matched']:,} menjadi {meta_price_join['matched']:,} kopi) | "
+        f"Merge Sort urutkan {meta_sort['total_items']:,} hasil ({meta_sort['time_ms']:.2f} ms)"
     )
 
     if panjang(items) == 0:
@@ -1082,7 +1109,7 @@ def page_catalog():
         return
 
     signature = tuple(str(s[k]) for k in FILTER_DEFAULTS)
-    grid(paginate(items, "catalog", signature), "catalog")
+    grid(paginate(items, "catalog", signature), "catalog", highlight_terms=list(s.f_tags))
 
 
 def page_explore():
@@ -1099,9 +1126,10 @@ def page_explore():
     t1, t2, t3 = st.tabs(["Pohon Roaster", "Rantai Rasa", "Cari Rating Terdekat"])
 
     with t1:
+        st.caption("General Tree menyusun data menjadi 3 tingkat (Negara ke Roaster ke Kopi) dan menghitung jumlah kopi secara rekursif.")
         inspector(
-            f"Rekursif (GeneralTreeNode ter-cache): {panjang(ENGINE.country_summaries)} negara, "
-            f"{ENGINE.origin_leaf_count:,} kopi daun"
+            f"Rekursi pada General Tree: {panjang(ENGINE.country_summaries)} negara cabang dan "
+            f"{ENGINE.origin_leaf_count:,} kopi daun, lalu roaster diurutkan memakai Merge Sort."
         )
         country_names = [s["name"] for s in ENGINE.country_summaries]
         country = st.selectbox(
@@ -1133,6 +1161,7 @@ def page_explore():
             render_origin_node(roaster_node)
 
     with t2:
+        st.caption("Fungsi rekursif mencari kopi berikutnya yang punya tag rasa terbanyak yang sama, dibantu Hash Index agar tidak memindai ulang semua data.")
         a, b = st.columns([3, 1])
         start = a.selectbox("Kopi awal (ketik untuk mencari)", ENGINE.all_ids, format_func=label_of, key="chain_id")
         depth = b.slider("Panjang rantai (1 sampai 4)", 1, 4, key="chain_depth")
@@ -1144,8 +1173,8 @@ def page_explore():
             tag_index=ENGINE.tag_index,
         )
         inspector(
-            f"{meta['algorithm']}: level {meta['depth_reached']}, {meta['nodes_visited']} node, "
-            f"{meta['candidates_checked']} kandidat via Hash Index ({meta['time_ms']:.2f} ms)"
+            f"Rekursi Rantai Rasa + Inverted Hash Index: kedalaman {meta['depth_reached']}, "
+            f"hanya memeriksa {meta['candidates_checked']} kandidat bertag sama ({meta['time_ms']:.2f} ms)."
         )
         if meta["depth_reached"] < depth:
             st.warning(f"Tidak ada lagi kopi bertag serupa di luar yang sudah dipilih; rantai berhenti di level {meta['depth_reached']}.")
@@ -1154,13 +1183,14 @@ def page_explore():
             card(step["coffee"], f"chain{step['level']}")
 
     with t3:
+        st.caption("AVL Tree menyeimbangkan cabang otomatis agar pencarian rating terdekat selalu berjalan dalam O(log n).")
         st.number_input(f"Target rating ({R_MIN} sampai {R_MAX})", step=1, key="target_rating", on_change=fix_target)
         if st.session_state.get("target_note"):
             st.warning(st.session_state.target_note)
         found, coffees, meta = ENGINE.rating_avl.find_closest_rating(st.session_state.target_rating)
         inspector(
-            f"{meta['algorithm']}: {meta['nodes_visited']}/{meta['total_nodes']} node "
-            f"(tinggi AVL={meta['tree_height']}, rotasi={meta['total_rotations']}), {meta['time_ms']:.2f} ms"
+            f"AVL Tree memeriksa {meta['nodes_visited']} dari {meta['total_nodes']} node rating "
+            f"(tinggi pohon={meta['tree_height']}, total rotasi={meta['total_rotations']}, {meta['time_ms']:.2f} ms)."
         )
         st.write(f"Rating terdekat yang ditemukan: **{found}** ({panjang(coffees)} kopi)")
         grid(paginate(coffees, "bst", found), "bst")
@@ -1190,18 +1220,21 @@ def page_shelf():
             coffees.append(c)
 
     a, b = st.columns([2, 1])
-    a.caption("Rak tersimpan selama sesi aktif ini (lookup ID O(1) lewat HashTable).")
+    a.caption("Daftar ID di sesi ini mengambil detail kopi dalam O(1) via Hash Table, lalu diurutkan dengan Insertion Sort.")
     shelf_sort = b.selectbox("Urutkan Rak (Insertion Sort)", list(SHELF_SORTS), key="shelf_sort")
 
     sort_spec = SHELF_SORTS[shelf_sort]
     if sort_spec is not None:
         coffees, meta_ins = insertion_sort(coffees, key=sort_spec[0], descending=sort_spec[1])
         inspector(
-            f"{meta_ins['algorithm']}: {meta_ins['total_items']} data, "
-            f"{meta_ins['shifts']} geseran, {meta_ins['time_ms']:.3f} ms"
+            f"Hash Table ambil {meta_ins['total_items']} kopi dalam O(1), lalu Insertion Sort mengurutkan "
+            f"({meta_ins['shifts']} pergeseran, {meta_ins['time_ms']:.3f} ms)."
         )
     else:
-        inspector(f"HashTable ID Lookup O(1): memuat {panjang(coffees)} kopi tersimpan")
+        inspector(
+            f"Hash Table ambil {panjang(coffees)} kopi tersimpan langsung lewat coffee_id dalam O(1) "
+            "(pilih urutan di kanan untuk mengaktifkan Insertion Sort)."
+        )
 
     table = pd.DataFrame(_clean_export_records(coffees))
     st.download_button("Unduh CSV", table.to_csv(index=False), "rak_kopi.csv", "text/csv")
@@ -1245,8 +1278,8 @@ def page_compare():
     p1_pct, _ = ecdf_percentile(ENGINE.sorted_prices, float(c1["100g_USD"]))
     p2_pct, _ = ecdf_percentile(ENGINE.sorted_prices, float(c2["100g_USD"]))
     inspector(
-        f"Hash O(1) lookup 2 kopi | ECDF Binary Search: {m1['steps'] + m2['steps']} langkah "
-        f"pada {m1['total_items']:,} data"
+        f"Hash Table ambil 2 kopi dalam O(1) | Binary Search (ECDF) hitung persentil rating dan harga "
+        f"dalam {m1['steps'] + m2['steps']} langkah dari {m1['total_items']:,} data."
     )
 
     def column(c, r_pct, p_pct):
@@ -1308,7 +1341,7 @@ ui.scroll_top_on_change()
 }[st.session_state.page]()
 
 st.markdown(
-    "<div class='footer'><span><b>Koffee Craft</b> · Katalog kopi spesialti dengan 5 algoritma PSDA manual</span>"
+    "<div class='footer'><span><b>RoastLedger</b> · Katalog kopi spesialti dengan 5 algoritma PSDA manual</span>"
     "<span>Data: Coffee Review Archive · Foto: Unsplash</span></div>",
     unsafe_allow_html=True,
 )
