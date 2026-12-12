@@ -343,7 +343,7 @@ def show_detail(cid):
 
 def card(c, prefix):
     cid = int(c["coffee_id"])
-    with st.container(border=True, key=f"card_{prefix}_{cid}"):
+    with st.container(border=False, key=f"card_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid))
         st.markdown(
             f"<div class='c-name'>{html.escape(c['name'])}</div>"
@@ -367,7 +367,7 @@ def card(c, prefix):
 def mini_card(c, prefix):
     """Kartu ringkas untuk etalase di Beranda."""
     cid = int(c["coffee_id"])
-    with st.container(border=True, key=f"mini_{prefix}_{cid}"):
+    with st.container(border=False, key=f"mini_{prefix}_{cid}"):
         ui.photo(ui.coffee_image(c["roast"], cid), "small")
         st.markdown(
             f"<div class='c-name'>{html.escape(c['name'])}</div>"
@@ -376,7 +376,7 @@ def mini_card(c, prefix):
             f"<span>★ {c['rating']}</span></div>",
             unsafe_allow_html=True,
         )
-        if st.button("Lihat detail", key=f"{prefix}_md_{cid}", width="stretch"):
+        if st.button("Lihat detail →", key=f"{prefix}_md_{cid}"):
             show_detail(cid)
 
 
@@ -471,21 +471,21 @@ def page_home():
         ("pahit", "Pahit", "Tegas dan pekat, seperti cokelat hitam."),
         ("manis", "Manis", "Lembut, seperti madu dan karamel."),
     ]):
-        with col, st.container(border=True, key=f"feat_taste_{key}"):
+        with col, st.container(border=False, key=f"feat_taste_{key}"):
             st.markdown(f"<div class='feat-title'>Suka {label.lower()}</div><div class='taste-text'>{text}</div>",
                         unsafe_allow_html=True)
-            st.button(f"Kopi paling {label.lower()} ({int((df[key] >= 4).sum())})", key=f"taste_{key}",
+            st.button(f"Lihat {int((df[key] >= 4).sum())} kopi →", key=f"taste_{key}",
                       on_click=open_taste, args=(label,))
-    for col, roast in zip(st.columns(5), ROAST_ORDER):
-        with col:
-            ui.photo(ui.img(ROAST_NOTES[roast], 400), "small")
-            total = int((df["roast"] == roast).sum())
-            st.button(f"{roast} ({total})", key=f"roast_{roast}", on_click=open_roast, args=(roast,),
-                      width="stretch")
+    with st.container(key="roastrow"):
+        for col, roast in zip(st.columns(5), ROAST_ORDER):
+            with col:
+                ui.photo(ui.img(ROAST_NOTES[roast], 400), "small")
+                total = int((df["roast"] == roast).sum())
+                st.button(f"{roast} · {total} kopi →", key=f"roast_{roast}", on_click=open_roast, args=(roast,))
 
     # ---------- Tentang
-    st.markdown("<div style='height:64px'></div>", unsafe_allow_html=True)
-    left, right = st.columns(2, gap="medium")
+    with st.container(key="about"):
+        left, right = st.columns(2, gap=None)
     with left:
         ui.photo(ui.img(ui.BREWING, 1000), "tall")
     with right, st.container(key="about_text"):
