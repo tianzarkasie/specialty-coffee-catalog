@@ -1,5 +1,5 @@
 """
-Algoritma untuk Koffee Craft, ditulis manual tanpa fungsi bawaan Python
+Algoritma untuk coffeEra, ditulis manual tanpa fungsi bawaan Python
 (tanpa len, sorted, max, min, sum, abs, set, str.lower, str.split, dll).
 
 1. Linear Search      : mencari kopi berdasarkan kata kunci
